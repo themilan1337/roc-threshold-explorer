@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Threshold, ROC and PR explorer</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>Test threshold, ROC and precision-recall explorer</h1>
+    <p class="lede">Two groups of patients get different test scores. Change the groups, how common the disease is, or drag the threshold, and every number and curve below updates together.</p>
+  </div>
+</header>
+
+<main class="wrap layout">
+  <section class="panel" aria-labelledby="inputs-h">
+    <h2 id="inputs-h">Inputs</h2>
+
+    <div class="presets" role="group" aria-label="Example settings">
+      <span class="presets-label">Examples</span>
+      <button type="button" data-preset="start">Starting values</button>
+      <button type="button" data-preset="apart">Well separated</button>
+      <button type="button" data-preset="close">Barely separated</button>
+      <button type="button" data-preset="same">Identical groups</button>
+      <button type="button" data-preset="rare">Rare disease</button>
+    </div>
+
+    <div id="controls"></div>
+
+    <label class="check"><input type="checkbox" id="linkSd"> Same spread (SD) for both groups</label>
+    <label class="check"><input type="checkbox" id="weighted"> Scale curves by number of people (prevalence)</label>
+
+    <div class="actions">
+      <button type="button" id="copyLink">Copy link to these settings</button>
+      <span id="copyNote" role="status"></span>
+    </div>
+    <p class="hint">A score above the threshold counts as a positive test. Everything is calculated from the two normal distributions, with no random sampling, so the numbers do not wobble.</p>
+  </section>
+
+  <div class="main-col">
+    <section class="card" aria-labelledby="dist-h">
+      <h2 id="dist-h">Scores in the two groups</h2>
+      <div class="legend" aria-hidden="true">
+        <span><i class="sw tp"></i>Disease, test positive (true positive)</span>
+        <span><i class="sw fn"></i>Disease, test negative (missed)</span>
+        <span><i class="sw fp"></i>No disease, test positive (false alarm)</span>
+        <span><i class="sw tn"></i>No disease, test negative (true negative)</span>
+      </div>
+      <svg id="dist" viewBox="0 0 720 320" role="slider" tabindex="0" aria-label="Threshold: drag the line, or use the left and right arrow keys" aria-valuemin="0" aria-valuemax="20" aria-valuenow="10"></svg>
+      <p class="hint">Drag the vertical line, click anywhere on the chart, or use the arrow keys (Shift for bigger steps).</p>
+    </section>
+
+    <p id="summary" class="summary" role="status" aria-live="polite"></p>
+
+    <section class="metrics" aria-labelledby="m-h">
+      <h2 id="m-h">At this threshold</h2>
+      <dl id="metricList"></dl>
+    </section>
+
+    <div class="two">
+      <section class="card" aria-labelledby="roc-h">
+        <h2 id="roc-h">ROC curve</h2>
+        <svg id="roc" viewBox="0 0 400 400" role="img" aria-label="ROC curve"></svg>
+        <p class="hint">Sensitivity against 1 - specificity as the threshold moves. Drag the dot.</p>
+      </section>
+      <section class="card" aria-labelledby="pr-h">
+        <h2 id="pr-h">Precision-recall curve</h2>
+        <svg id="pr" viewBox="0 0 400 400" role="img" aria-label="Precision-recall curve"></svg>
+        <p class="hint">Precision (PPV) against recall (sensitivity). The dashed line is the prevalence. Drag the dot.</p>
+      </section>
+    </div>
+
+    <section class="card" aria-labelledby="tbl-h">
+      <h2 id="tbl-h">What happens to a group of people</h2>
+      <p class="tbl-ctl"><label for="N">Number of people</label> <input id="N" type="number" min="10" max="1000000" step="10" value="1000"></p>
+      <table id="counts">
+        <caption class="sr">Expected counts by true disease status and test result</caption>
+        <thead><tr><th scope="col"></th><th scope="col">Disease</th><th scope="col">No disease</th><th scope="col">Total</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="hint">Expected counts, rounded to whole people.</p>
+    </section>
+  </div>
+</main>
+
+<footer class="wrap foot">
+  <p>For teaching the trade-offs of a test threshold. Metrics use the standard definitions: PPV = sens x prev / (sens x prev + (1 - spec) x (1 - prev)); AUC = P(a random disease score is above a random no-disease score) = Phi((mean1 - mean0) / sqrt(sd0^2 + sd1^2)). Runs entirely in your browser; nothing is sent anywhere.</p>
+</footer>
+
+<script src="metrics.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

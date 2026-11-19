@@ -1,0 +1,392 @@
+(function () {
+  "use strict";
+  var R = window.ROC;
+  var NS = "http://www.w3.org/2000/svg";
+  var XMIN = 0, XMAX = 20;
+
+  var DEFAULTS = { mu0: 9.7, s0: 1.5, mu1: 12.25, s1: 1.5, prev: 0.2, thr: 10 };
+  var PRESETS = {
+    start: DEFAULTS,
+    apart: { mu0: 9.7, s0: 1.5, mu1: 16, s1: 1.5, prev: 0.2, thr: 12.5 },
+    close: { mu0: 9.7, s0: 1.5, mu1: 10.5, s1: 1.5, prev: 0.2, thr: 10 },
+    same: { mu0: 9.7, s0: 1.5, mu1: 9.7, s1: 1.5, prev: 0.1, thr: 10 },
+    rare: { mu0: 9.7, s0: 1.5, mu1: 13.5, s1: 1.5, prev: 0.01, thr: 12 }
+  };
+  // slider range (what the slider offers) and hard range (what a typed number may be)
+  var SPEC = [
+    { k: "thr", label: "Threshold", min: 0, max: 20, step: 0.05, lo: -50, hi: 100, dec: 2, group: "Decision" },
+    { k: "prev", label: "Prevalence", min: 0.01, max: 0.99, step: 0.01, lo: 0.001, hi: 0.999, dec: 3, group: "How common" },
+    { k: "mu1", label: "Disease mean", min: 0, max: 20, step: 0.05, lo: 0, hi: 20, dec: 2, group: "The two groups", cls: "dis" },
+    { k: "s1", label: "Disease SD", min: 0.1, max: 8, step: 0.05, lo: 0.05, hi: 20, dec: 2, cls: "dis" },
+    { k: "mu0", label: "No-disease mean", min: 0, max: 20, step: 0.05, lo: 0, hi: 20, dec: 2, cls: "non" },
+    { k: "s0", label: "No-disease SD", min: 0.1, max: 8, step: 0.05, lo: 0.05, hi: 20, dec: 2, cls: "non" }
+  ];
+
+  var state = Object.assign({}, DEFAULTS);
+  var opts = { linkSd: true, weighted: true, N: 1000 };
+  var inputs = {};
+
+  // ---------- helpers ----------
+  function el(name, attrs, parent) {
+    var n = document.createElementNS(NS, name);
+    for (var a in attrs) n.setAttribute(a, attrs[a]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function clamp(x, lo, hi) { return Math.min(hi, Math.max(lo, x)); }
+  function f3(x) { return x === null ? "n/a" : x.toFixed(3); }
+  function pct(x) { return x === null ? "n/a" : (100 * x).toFixed(1) + "%"; }
+  function spec(k) { return SPEC.filter(function (s) { return s.k === k; })[0]; }
+  function snap(k, v) {
+    var s = spec(k);
+    return clamp(+v, s.lo, s.hi);
+  }
+
+  // ---------- URL hash ----------
+  function readHash() {
+    try {
+      var q = new URLSearchParams(location.hash.slice(1));
+      SPEC.forEach(function (s) {
+        var v = parseFloat(q.get(s.k));
+        if (isFinite(v)) state[s.k] = snap(s.k, v);
+      });
+      if (q.get("w") === "0") opts.weighted = false;
+      var n = parseInt(q.get("n"), 10);
+      if (n >= 10 && n <= 1e6) opts.N = n;
+    } catch (e) { /* hash is a convenience only */ }
+    opts.linkSd = state.s0 === state.s1;
+  }
+  function writeHash() {
+    try {
+      var q = new URLSearchParams();
+      SPEC.forEach(function (s) { q.set(s.k, +state[s.k].toFixed(4)); });
+      if (!opts.weighted) q.set("w", "0");
+      if (opts.N !== 1000) q.set("n", opts.N);
+      history.replaceState(null, "", "#" + q.toString());
+    } catch (e) { /* file:// or sandbox */ }
+  }
+
+  // ---------- controls ----------
+  function buildControls() {
+    var box = document.getElementById("controls");
+    var lastGroup = "";
+    SPEC.forEach(function (s) {
+      if (s.group && s.group !== lastGroup) {
+        var h = document.createElement("h3");
+        h.className = "group-h"; h.textContent = s.group; box.appendChild(h);
+        lastGroup = s.group;
+      }
+      var wrap = document.createElement("div");
+      wrap.className = "ctl " + (s.cls || "");
+      var row = document.createElement("div"); row.className = "row";
+      var lab = document.createElement("label"); lab.htmlFor = "n-" + s.k; lab.textContent = s.label;
+      var num = document.createElement("input");
+      num.type = "number"; num.id = "n-" + s.k; num.step = "any"; num.min = s.lo; num.max = s.hi;
+      row.appendChild(lab); row.appendChild(num);
+      var rng = document.createElement("input");
+      rng.type = "range"; rng.min = s.min; rng.max = s.max; rng.step = s.step;
+      rng.setAttribute("aria-label", s.label + " slider");
+      wrap.appendChild(row); wrap.appendChild(rng); box.appendChild(wrap);
+      inputs[s.k] = { num: num, rng: rng };
+
+      rng.addEventListener("input", function () { set(s.k, +rng.value); });
+      num.addEventListener("input", function () {
+        var v = parseFloat(num.value);
+        if (isFinite(v) && v >= s.lo && v <= s.hi) set(s.k, v, true);
+      });
+      num.addEventListener("change", function () {
+        var v = parseFloat(num.value);
+        set(s.k, isFinite(v) ? v : state[s.k]);
+      });
+    });
+  }
+
+  function set(k, v, fromNumber) {
+    state[k] = snap(k, v);
+    if (opts.linkSd && (k === "s0" || k === "s1")) state.s0 = state.s1 = state[k];
+    render(fromNumber ? k : null);
+  }
+
+  function syncControls(skipKey) {
+    SPEC.forEach(function (s) {
+      var i = inputs[s.k], v = state[s.k];
+      i.rng.value = v;
+      if (s.k !== skipKey) i.num.value = +v.toFixed(s.dec);
+    });
+    document.getElementById("linkSd").checked = opts.linkSd;
+    document.getElementById("weighted").checked = opts.weighted;
+    document.getElementById("N").value = opts.N;
+  }
+
+  // ---------- charts ----------
+  function Chart(svg, w, h, m) {
+    this.svg = svg; this.w = w; this.h = h; this.m = m;
+    this.fs = w > 500 ? 15 : 12;
+    this.x0 = m.l; this.x1 = w - m.r; this.y0 = h - m.b; this.y1 = m.t;
+  }
+  Chart.prototype.clear = function () { while (this.svg.firstChild) this.svg.removeChild(this.svg.firstChild); };
+  Chart.prototype.X = function (v, a, b) { return this.x0 + ((v - a) / (b - a)) * (this.x1 - this.x0); };
+  Chart.prototype.Y = function (v, a, b) { return this.y0 - ((v - a) / (b - a)) * (this.y0 - this.y1); };
+  Chart.prototype.text = function (x, y, s, attrs) {
+    var t = el("text", Object.assign({ x: x, y: y, "font-size": this.fs }, attrs || {}), this.svg);
+    t.textContent = s; return t;
+  };
+  Chart.prototype.axesUnit = function (xl, yl) {
+    var self = this;
+    [0, 0.25, 0.5, 0.75, 1].forEach(function (v) {
+      el("line", { x1: self.X(v, 0, 1), x2: self.X(v, 0, 1), y1: self.y0, y2: self.y1, class: "gridline" }, self.svg);
+      el("line", { x1: self.x0, x2: self.x1, y1: self.Y(v, 0, 1), y2: self.Y(v, 0, 1), class: "gridline" }, self.svg);
+      self.text(self.X(v, 0, 1), self.y0 + 16, v.toFixed(2).replace(/0$/, ""), { "text-anchor": "middle" });
+      self.text(self.x0 - 6, self.Y(v, 0, 1) + 4, v.toFixed(2).replace(/0$/, ""), { "text-anchor": "end" });
+    });
+    el("rect", { x: this.x0, y: this.y1, width: this.x1 - this.x0, height: this.y0 - this.y1, fill: "none", class: "ax" }, this.svg);
+    this.text((this.x0 + this.x1) / 2, this.h - 8, xl, { "text-anchor": "middle" });
+    var yt = this.text(14, (this.y0 + this.y1) / 2, yl, { "text-anchor": "middle" });
+    yt.setAttribute("transform", "rotate(-90 14 " + (this.y0 + this.y1) / 2 + ")");
+  };
+
+  var dist = new Chart(document.getElementById("dist"), 720, 320, { l: 14, r: 14, t: 30, b: 38 });
+  var roc = new Chart(document.getElementById("roc"), 400, 400, { l: 48, r: 14, t: 14, b: 44 });
+  var pr = new Chart(document.getElementById("pr"), 400, 400, { l: 48, r: 14, t: 14, b: 44 });
+
+  function areaPath(c, pts, ymax, from, to) {
+    // pts: [{x, y}] sorted by x; keep the part between from and to, closed down to the axis
+    var d = "", first = null, last = null;
+    pts.forEach(function (p) {
+      if (p.x < from || p.x > to) return;
+      var X = c.X(p.x, XMIN, XMAX), Y = c.Y(p.y, 0, ymax);
+      if (first === null) { first = X; d += "M" + X.toFixed(1) + "," + c.y0; }
+      d += "L" + X.toFixed(1) + "," + Y.toFixed(1); last = X;
+    });
+    return first === null ? "" : d + "L" + last.toFixed(1) + "," + c.y0 + "Z";
+  }
+
+  function pointsFor(mu, s, weight) {
+    var out = [], n = 400;
+    for (var i = 0; i <= n; i++) {
+      var x = XMIN + ((XMAX - XMIN) * i) / n;
+      out.push({ x: x, y: weight * R.normPdf(x, mu, s) });
+    }
+    return out;
+  }
+  function withEdge(pts, t) {
+    // add the exact threshold as a point so the shaded areas meet the line
+    return pts.reduce(function (acc, p, i) {
+      acc.push(p);
+      var nx = pts[i + 1];
+      if (nx && p.x < t && nx.x > t) { acc.push({ x: t, y: p.y + ((nx.y - p.y) * (t - p.x)) / (nx.x - p.x) }); }
+      return acc;
+    }, []);
+  }
+
+  function drawDist() {
+    var c = dist; c.clear();
+    var p = state, wDis = opts.weighted ? p.prev : 1, wNon = opts.weighted ? 1 - p.prev : 1;
+    var peak = Math.max(wDis / p.s1, wNon / p.s0) / Math.sqrt(2 * Math.PI);
+    var ymax = peak * 1.12;
+    var dis = withEdge(pointsFor(p.mu1, p.s1, wDis), p.thr);
+    var non = withEdge(pointsFor(p.mu0, p.s0, wNon), p.thr);
+    var t = clamp(p.thr, XMIN, XMAX);
+
+    for (var v = XMIN; v <= XMAX; v += 2) {
+      el("line", { x1: c.X(v, XMIN, XMAX), x2: c.X(v, XMIN, XMAX), y1: c.y0, y2: c.y1, class: "gridline" }, c.svg);
+      c.text(c.X(v, XMIN, XMAX), c.y0 + 16, String(v), { "text-anchor": "middle" });
+    }
+    c.text((c.x0 + c.x1) / 2, c.h - 4, "Test score", { "text-anchor": "middle" });
+
+    // negative side first (light), then positive side (strong), so the strong areas stay on top
+    el("path", { d: areaPath(c, non, ymax, XMIN, t), fill: "var(--non-soft)", stroke: "var(--non)", "stroke-width": 1.2 }, c.svg);
+    el("path", { d: areaPath(c, dis, ymax, XMIN, t), fill: "var(--dis-soft)", stroke: "var(--dis)", "stroke-width": 1.2 }, c.svg);
+    el("path", { d: areaPath(c, non, ymax, t, XMAX), fill: "var(--non-strong)", stroke: "var(--non)", "stroke-width": 1.2 }, c.svg);
+    el("path", { d: areaPath(c, dis, ymax, t, XMAX), fill: "var(--dis-strong)", stroke: "var(--dis)", "stroke-width": 1.2 }, c.svg);
+
+    var tx = c.X(t, XMIN, XMAX);
+    el("line", { x1: tx, x2: tx, y1: c.y1 - 6, y2: c.y0, class: "thr-line" }, c.svg);
+    el("circle", { cx: tx, cy: c.y1 - 6, r: 7, class: "marker" }, c.svg);
+    var label = "threshold " + p.thr.toFixed(2);
+    var right = tx > c.x1 - 150;
+    c.text(right ? tx - 12 : tx + 12, c.y1 - 1, label, { "text-anchor": right ? "end" : "start", "font-size": 17, style: "fill:var(--ink);font-weight:600" });
+    c.text(tx - 6, c.y1 + 18, "negative", { "text-anchor": "end", "font-size": 14 });
+    c.text(tx + 6, c.y1 + 18, "positive", { "text-anchor": "start", "font-size": 14 });
+    c.svg.setAttribute("aria-valuenow", p.thr.toFixed(2));
+    c.svg.setAttribute("aria-valuetext", "threshold " + p.thr.toFixed(2));
+  }
+
+  var curveCache = null, curveKey = "";
+  function curves() {
+    var key = [state.mu0, state.s0, state.mu1, state.s1].join("|");
+    if (key !== curveKey) { curveCache = R.curves(state, 801); curveKey = key; }
+    return curveCache;
+  }
+
+  function drawROC(m, aucv) {
+    var c = roc; c.clear();
+    c.axesUnit("1 - specificity (false positive rate)", "Sensitivity (true positive rate)");
+    var pts = curves();
+    var d = pts.map(function (q, i) { return (i ? "L" : "M") + c.X(q.fpr, 0, 1).toFixed(1) + "," + c.Y(q.tpr, 0, 1).toFixed(1); }).join("");
+    el("path", { d: d + "L" + c.x1 + "," + c.y0 + "L" + c.x0 + "," + c.y0 + "Z", fill: "var(--accent)", "fill-opacity": 0.08 }, c.svg);
+    el("line", { x1: c.x0, y1: c.y0, x2: c.x1, y2: c.y1, class: "base" }, c.svg);
+    el("path", { d: d, class: "curve" }, c.svg);
+    c.text(c.x1 - 8, c.y0 - 10, "AUC " + aucv.toFixed(3), { "text-anchor": "end", "font-size": 14, style: "fill:var(--ink);font-weight:600" });
+    el("circle", { cx: c.X(m.fpr, 0, 1), cy: c.Y(m.sens, 0, 1), r: 7, class: "marker" }, c.svg);
+  }
+
+  function drawPR(m, ap) {
+    var c = pr; c.clear();
+    c.axesUnit("Recall (sensitivity)", "Precision (PPV)");
+    var y = c.Y(state.prev, 0, 1);
+    el("line", { x1: c.x0, x2: c.x1, y1: y, y2: y, class: "base" }, c.svg);
+    c.text(c.x1 - 6, y - 5, "prevalence " + state.prev.toFixed(2), { "text-anchor": "end", "font-size": 11 });
+    var d = "", pen = false;
+    curves().forEach(function (q) {
+      if (q.ppv === null) { pen = false; return; }
+      d += (pen ? "L" : "M") + c.X(q.tpr, 0, 1).toFixed(1) + "," + c.Y(q.ppv, 0, 1).toFixed(1); pen = true;
+    });
+    el("path", { d: d, class: "curve" }, c.svg);
+    if (ap !== null) c.text(c.x0 + 8, c.y0 - 10, "Average precision " + ap.toFixed(3), { "font-size": 14, style: "fill:var(--ink);font-weight:600" });
+    if (m.ppv !== null) el("circle", { cx: c.X(m.sens, 0, 1), cy: c.Y(m.ppv, 0, 1), r: 7, class: "marker" }, c.svg);
+    else c.text((c.x0 + c.x1) / 2, c.y1 + 40, "No positive results at this threshold: precision is undefined", { "text-anchor": "middle", style: "fill:var(--ink)" });
+  }
+
+  // ---------- numbers ----------
+  function drawMetrics(m, aucv, ap) {
+    var items = [
+      ["Sensitivity", f3(m.sens), "diseased people who test positive", true],
+      ["Specificity", f3(m.spec), "healthy people who test negative", true],
+      ["PPV (precision)", f3(m.ppv), "positive results that are real", true],
+      ["NPV", f3(m.npv), "negative results that are real", true],
+      ["AUC", f3(aucv), "area under the ROC curve"],
+      ["Average precision", f3(ap), "area under the PR curve"],
+      ["Accuracy", f3(m.accuracy), "all results that are right"],
+      ["LR+ / LR-", (m.lrPlus === null ? "n/a" : m.lrPlus.toFixed(2)) + " / " + (m.lrMinus === null ? "n/a" : m.lrMinus.toFixed(2)), "likelihood ratios"]
+    ];
+    var dl = document.getElementById("metricList");
+    dl.innerHTML = "";
+    items.forEach(function (it) {
+      var box = document.createElement("div"); box.className = "m" + (it[3] ? " key" : "");
+      var dt = document.createElement("dt"); dt.textContent = it[0];
+      var dd = document.createElement("dd"); dd.textContent = it[1];
+      var sm = document.createElement("small"); sm.textContent = it[2];
+      dd.appendChild(sm); box.appendChild(dt); box.appendChild(dd); dl.appendChild(box);
+    });
+  }
+
+  function drawSummary(m) {
+    var N = opts.N, n = function (x) { return Math.round(x * N).toLocaleString("en-US"); };
+    var s = "Out of " + N.toLocaleString("en-US") + " people, " + n(state.prev) + " have the disease. ";
+    s += n(m.positiveRate) + " test positive";
+    s += m.ppv === null ? "." : ", and " + pct(m.ppv) + " of those truly have it (PPV). ";
+    s += m.npv === null ? "" : n(1 - m.positiveRate) + " test negative, and " + pct(m.npv) + " of those are truly healthy (NPV).";
+    document.getElementById("summary").textContent = s;
+  }
+
+  function drawTable(m) {
+    var N = opts.N, r = function (x) { return Math.round(x * N); };
+    var tp = r(m.tp), fp = r(m.fp), fn = r(m.fn), tn = r(m.tn);
+    var rows = [
+      ["Test positive", tp, fp, tp + fp, "tp", "fp"],
+      ["Test negative", fn, tn, fn + tn, "", ""]
+    ];
+    var body = document.querySelector("#counts tbody"); body.innerHTML = "";
+    rows.forEach(function (row) {
+      var tr = document.createElement("tr");
+      var th = document.createElement("th"); th.scope = "row"; th.textContent = row[0]; tr.appendChild(th);
+      [1, 2, 3].forEach(function (i) {
+        var td = document.createElement("td"); td.textContent = row[i].toLocaleString("en-US");
+        if (i === 1 && row[4]) td.className = row[4]; if (i === 2 && row[5]) td.className = row[5];
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    });
+    var tot = document.createElement("tr");
+    var th2 = document.createElement("th"); th2.scope = "row"; th2.textContent = "Total"; tot.appendChild(th2);
+    [tp + fn, fp + tn, tp + fp + fn + tn].forEach(function (v) {
+      var td = document.createElement("td"); td.textContent = v.toLocaleString("en-US"); tot.appendChild(td);
+    });
+    body.appendChild(tot);
+  }
+
+  var pending = false, skip = null;
+  function render(skipKey) {
+    skip = skipKey || null;
+    if (pending) return;
+    pending = true;
+    Promise.resolve().then(function () {  // one redraw per burst of events
+      pending = false;
+      var m = R.metricsAt(state, state.thr);
+      var aucv = R.auc(state);
+      var ap = R.averagePrecision(state, 801);
+      syncControls(skip);
+      drawDist(); drawROC(m, aucv); drawPR(m, ap);
+      drawMetrics(m, aucv, ap); drawSummary(m); drawTable(m);
+      writeHash();
+    });
+  }
+
+  // ---------- dragging ----------
+  function svgPoint(c, ev) {
+    var r = c.svg.getBoundingClientRect();
+    return { x: ((ev.clientX - r.left) / r.width) * c.w, y: ((ev.clientY - r.top) / r.height) * c.h };
+  }
+  function drag(c, toThreshold) {
+    var down = false;
+    function move(ev) { if (down) set("thr", toThreshold(svgPoint(c, ev))); }
+    c.svg.addEventListener("pointerdown", function (ev) {
+      down = true; c.svg.setPointerCapture(ev.pointerId); move(ev); ev.preventDefault();
+    });
+    c.svg.addEventListener("pointermove", move);
+    c.svg.addEventListener("pointerup", function () { down = false; });
+    c.svg.addEventListener("pointercancel", function () { down = false; });
+  }
+  function nearest(c, pt, xKey, yKey) {
+    var best = null, bd = Infinity;
+    curves().forEach(function (q) {
+      if (q[yKey] === null) return;
+      var dx = c.X(q[xKey], 0, 1) - pt.x, dy = c.Y(q[yKey], 0, 1) - pt.y, d = dx * dx + dy * dy;
+      if (d < bd) { bd = d; best = q; }
+    });
+    return best ? best.t : state.thr;
+  }
+  drag(dist, function (pt) { return clamp(XMIN + ((pt.x - dist.x0) / (dist.x1 - dist.x0)) * (XMAX - XMIN), XMIN, XMAX); });
+  drag(roc, function (pt) { return nearest(roc, pt, "fpr", "tpr"); });
+  drag(pr, function (pt) { return nearest(pr, pt, "tpr", "ppv"); });
+  dist.svg.addEventListener("keydown", function (ev) {
+    var step = ev.shiftKey ? 0.5 : 0.05, d = 0;
+    if (ev.key === "ArrowLeft" || ev.key === "ArrowDown") d = -step;
+    else if (ev.key === "ArrowRight" || ev.key === "ArrowUp") d = step;
+    else return;
+    ev.preventDefault(); set("thr", state.thr + d);
+  });
+
+  // ---------- wiring ----------
+  document.querySelectorAll("[data-preset]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      Object.assign(state, PRESETS[b.getAttribute("data-preset")]);
+      opts.linkSd = state.s0 === state.s1;
+      render();
+    });
+  });
+  document.getElementById("linkSd").addEventListener("change", function (ev) {
+    opts.linkSd = ev.target.checked;
+    if (opts.linkSd) state.s0 = state.s1 = (state.s0 + state.s1) / 2;
+    render();
+  });
+  document.getElementById("weighted").addEventListener("change", function (ev) { opts.weighted = ev.target.checked; render(); });
+  document.getElementById("N").addEventListener("change", function (ev) {
+    var n = parseInt(ev.target.value, 10);
+    opts.N = isFinite(n) ? clamp(n, 10, 1e6) : 1000; render();
+  });
+  document.getElementById("copyLink").addEventListener("click", function () {
+    var note = document.getElementById("copyNote");
+    writeHash();
+    var done = function (msg) { note.textContent = msg; setTimeout(function () { note.textContent = ""; }, 2500); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(location.href).then(function () { done("Link copied"); }, function () { done("Copy the address bar instead"); });
+    } else done("Copy the address bar instead");
+  });
+
+  buildControls();
+  readHash();
+  render();
+  window.__rocState = state; // for the browser smoke test
+})();

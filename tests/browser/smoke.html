@@ -1,0 +1,69 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>smoke</title>
+<iframe id="f" src="../../site/index.html" style="width:1200px;height:1600px"></iframe>
+<pre id="out">RUNNING</pre>
+<script>
+const f = document.getElementById("f");
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+function check(name, ok, detail) { results.push((ok ? "PASS " : "FAIL ") + name + (ok ? "" : " :: " + detail)); }
+f.onload = async () => {
+  try {
+    const w = f.contentWindow, d = w.document;
+    const text = (sel) => d.querySelector(sel).textContent;
+    const metric = (label) => [...d.querySelectorAll("#metricList .m")].find((m) => m.querySelector("dt").textContent === label).querySelector("dd").firstChild.textContent;
+    await wait(300);
+    check("starting sensitivity 0.933", metric("Sensitivity") === "0.933", metric("Sensitivity"));
+    check("starting specificity 0.579", metric("Specificity") === "0.579", metric("Specificity"));
+    check("starting AUC 0.885", metric("AUC") === "0.885", metric("AUC"));
+
+    // type a threshold
+    const n = d.getElementById("n-thr"); n.value = "11"; n.dispatchEvent(new w.Event("input", { bubbles: true })); await wait(500);
+    check("threshold 11 -> PPV 0.508", metric("PPV (precision)") === "0.508", metric("PPV (precision)"));
+    check("slider follows number", d.querySelector("#controls input[type=range]").value === "11", d.querySelector("#controls input[type=range]").value);
+
+    // drag on the distribution chart: pointer events at the right quarter of the plot
+    const dist = d.getElementById("dist"), r = dist.getBoundingClientRect();
+    const ev = (type, x) => new w.PointerEvent(type, { clientX: r.left + r.width * x, clientY: r.top + r.height * 0.5, pointerId: 1, bubbles: true });
+    dist.setPointerCapture = () => {};
+    dist.dispatchEvent(ev("pointerdown", 0.5)); dist.dispatchEvent(ev("pointermove", 0.6)); dist.dispatchEvent(ev("pointerup", 0.6)); await wait(500);
+    const thr = parseFloat(d.getElementById("n-thr").value);
+    check("dragging moves the threshold to about 12", Math.abs(thr - 12) < 0.4, String(thr));
+
+    // drag on ROC: top-left corner means high sensitivity, low FPR -> threshold falls
+    const before = thr, roc = d.getElementById("roc"), rr = roc.getBoundingClientRect();
+    roc.setPointerCapture = () => {};
+    roc.dispatchEvent(new w.PointerEvent("pointerdown", { clientX: rr.left + rr.width * 0.9, clientY: rr.top + rr.height * 0.12, pointerId: 1, bubbles: true }));
+    roc.dispatchEvent(new w.PointerEvent("pointerup", { pointerId: 1, bubbles: true })); await wait(500);
+    const after = parseFloat(d.getElementById("n-thr").value);
+    check("dragging the ROC dot changes the threshold", after !== before, before + " -> " + after);
+
+    // prevalence lowers PPV, leaves sensitivity
+    const sensBefore = metric("Sensitivity"), ppvBefore = parseFloat(metric("PPV (precision)"));
+    const p = d.getElementById("n-prev"); p.value = "0.05"; p.dispatchEvent(new w.Event("input", { bubbles: true })); await wait(500);
+    check("prevalence down: sensitivity unchanged", metric("Sensitivity") === sensBefore, metric("Sensitivity"));
+    check("prevalence down: PPV falls", parseFloat(metric("PPV (precision)")) < ppvBefore, metric("PPV (precision)"));
+
+    // identical groups preset: AUC 0.500
+    d.querySelector('[data-preset="same"]').click(); await wait(500);
+    check("identical groups: AUC 0.500", metric("AUC") === "0.500", metric("AUC"));
+    check("identical groups: PPV equals prevalence 0.100", metric("PPV (precision)") === "0.100", metric("PPV (precision)"));
+
+    // far threshold: undefined values shown as n/a, no exception
+    const t = d.getElementById("n-thr"); t.value = "100"; t.dispatchEvent(new w.Event("input", { bubbles: true })); await wait(500);
+    check("no positive calls: PPV n/a", metric("PPV (precision)") === "n/a", metric("PPV (precision)"));
+
+    // keyboard on the chart
+    d.querySelector('[data-preset="start"]').click(); await wait(500);
+    dist.dispatchEvent(new w.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })); await wait(500);
+    check("arrow key nudges threshold by 0.05", d.getElementById("n-thr").value === "10.05", d.getElementById("n-thr").value);
+
+    // table adds up
+    const cells = [...d.querySelectorAll("#counts tbody tr:last-child td")].map((x) => x.textContent.replace(/,/g, ""));
+    check("2x2 totals add to 1000", cells[2] === "1000", cells.join("/"));
+    check("hash records the settings", w.location.hash.includes("thr=10.05"), w.location.hash);
+  } catch (e) { check("no exception", false, String(e)); }
+  document.getElementById("out").textContent = results.join("\n") + "\n" + (results.some((x) => x.startsWith("FAIL")) ? "SMOKE FAILED" : "SMOKE OK");
+};
+</script>
