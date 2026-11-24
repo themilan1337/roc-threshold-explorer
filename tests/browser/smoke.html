@@ -62,6 +62,8 @@ f.onload = async () => {
     // table adds up
     const cells = [...d.querySelectorAll("#counts tbody tr:last-child td")].map((x) => x.textContent.replace(/,/g, ""));
     check("2x2 totals add to 1000", cells[2] === "1000", cells.join("/"));
+    const posTotal = [...d.querySelectorAll("#counts tbody tr:first-child td")][2].textContent;
+    check("summary and table agree on test positives", d.getElementById("summary").textContent.includes(posTotal + " test positive"), posTotal + " | " + d.getElementById("summary").textContent.slice(0, 80));
     check("hash records the settings", w.location.hash.includes("thr=10.05"), w.location.hash);
   } catch (e) { check("no exception", false, String(e)); }
   document.getElementById("out").textContent = results.join("\n") + "\n" + (results.some((x) => x.startsWith("FAIL")) ? "SMOKE FAILED" : "SMOKE OK");

@@ -146,6 +146,22 @@
   };
 
   var dist = new Chart(document.getElementById("dist"), 720, 320, { l: 14, r: 14, t: 30, b: 38 });
+  // On a phone the 720-wide drawing would shrink its text to about 6 px, so the scores chart switches to a
+  // narrower, taller drawing there (same maths, larger type). The Chart object is changed in place because
+  // the drag handler keeps a reference to it.
+  var distNarrow = false;
+  function layoutDist() {
+    var narrow = dist.svg.parentNode.clientWidth < 560;
+    if (narrow === distNarrow && dist.svg.getAttribute("viewBox")) return false;
+    distNarrow = narrow;
+    var w = narrow ? 420 : 720, h = narrow ? 380 : 320;
+    dist.w = w; dist.h = h;
+    dist.x0 = 14; dist.x1 = w - 14; dist.y0 = h - 38; dist.y1 = 30;
+    dist.fs = narrow ? 13 : 15;
+    dist.svg.setAttribute("viewBox", "0 0 " + w + " " + h);
+    return true;
+  }
+  layoutDist();
   var roc = new Chart(document.getElementById("roc"), 400, 400, { l: 48, r: 14, t: 14, b: 44 });
   var pr = new Chart(document.getElementById("pr"), 400, 400, { l: 48, r: 14, t: 14, b: 44 });
 
@@ -204,10 +220,10 @@
     el("line", { x1: tx, x2: tx, y1: c.y1 - 6, y2: c.y0, class: "thr-line" }, c.svg);
     el("circle", { cx: tx, cy: c.y1 - 6, r: 7, class: "marker" }, c.svg);
     var label = "threshold " + p.thr.toFixed(2);
-    var right = tx > c.x1 - 150;
-    c.text(right ? tx - 12 : tx + 12, c.y1 - 1, label, { "text-anchor": right ? "end" : "start", "font-size": 17, style: "fill:var(--ink);font-weight:600" });
-    c.text(tx - 6, c.y1 + 18, "negative", { "text-anchor": "end", "font-size": 14 });
-    c.text(tx + 6, c.y1 + 18, "positive", { "text-anchor": "start", "font-size": 14 });
+    var right = tx > c.x1 - (distNarrow ? 130 : 150);
+    c.text(right ? tx - 12 : tx + 12, c.y1 - 1, label, { "text-anchor": right ? "end" : "start", "font-size": distNarrow ? 15 : 17, style: "fill:var(--ink);font-weight:600" });
+    c.text(tx - 6, c.y1 + 18, "negative", { "text-anchor": "end", "font-size": distNarrow ? 12 : 14 });
+    c.text(tx + 6, c.y1 + 18, "positive", { "text-anchor": "start", "font-size": distNarrow ? 12 : 14 });
     c.svg.setAttribute("aria-valuenow", p.thr.toFixed(2));
     c.svg.setAttribute("aria-valuetext", "threshold " + p.thr.toFixed(2));
   }
@@ -271,18 +287,24 @@
     });
   }
 
+  // Whole-people counts that add up exactly: the diseased and healthy groups are rounded once, then split.
+  function counts(m) {
+    var N = Math.round(opts.N), D = Math.round(state.prev * N), H = N - D;
+    var tp = Math.round(m.sens * D), fp = Math.round(m.fpr * H);
+    return { N: N, D: D, H: H, tp: tp, fn: D - tp, fp: fp, tn: H - fp };
+  }
+
   function drawSummary(m) {
-    var N = opts.N, n = function (x) { return Math.round(x * N).toLocaleString("en-US"); };
-    var s = "Out of " + N.toLocaleString("en-US") + " people, " + n(state.prev) + " have the disease. ";
-    s += n(m.positiveRate) + " test positive";
+    var c = counts(m), n = function (x) { return x.toLocaleString("en-US"); };
+    var s = "Out of " + n(c.N) + " people, " + n(c.D) + " have the disease. ";
+    s += n(c.tp + c.fp) + " test positive";
     s += m.ppv === null ? "." : ", and " + pct(m.ppv) + " of those truly have it (PPV). ";
-    s += m.npv === null ? "" : n(1 - m.positiveRate) + " test negative, and " + pct(m.npv) + " of those are truly healthy (NPV).";
+    s += m.npv === null ? "" : n(c.fn + c.tn) + " test negative, and " + pct(m.npv) + " of those are truly healthy (NPV).";
     document.getElementById("summary").textContent = s;
   }
 
   function drawTable(m) {
-    var N = opts.N, r = function (x) { return Math.round(x * N); };
-    var tp = r(m.tp), fp = r(m.fp), fn = r(m.fn), tn = r(m.tn);
+    var c = counts(m), tp = c.tp, fp = c.fp, fn = c.fn, tn = c.tn;
     var rows = [
       ["Test positive", tp, fp, tp + fp, "tp", "fp"],
       ["Test negative", fn, tn, fn + tn, "", ""]
@@ -300,7 +322,7 @@
     });
     var tot = document.createElement("tr");
     var th2 = document.createElement("th"); th2.scope = "row"; th2.textContent = "Total"; tot.appendChild(th2);
-    [tp + fn, fp + tn, tp + fp + fn + tn].forEach(function (v) {
+    [c.D, c.H, c.N].forEach(function (v) {
       var td = document.createElement("td"); td.textContent = v.toLocaleString("en-US"); tot.appendChild(td);
     });
     body.appendChild(tot);
@@ -387,6 +409,7 @@
 
   buildControls();
   readHash();
+  window.addEventListener("resize", function () { if (layoutDist()) render(); });
   render();
   window.__rocState = state; // for the browser smoke test
 })();
