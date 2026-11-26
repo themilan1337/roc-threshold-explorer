@@ -12,7 +12,7 @@ generator, then compute the empirical ROC and precision-recall curves from those
 - A score above the threshold is positive. Curve points are taken at every distinct score,
   highest first, as in sklearn.metrics.roc_curve (drop_intermediate=False).
 - Average precision is the step sum AP = sum_n (R_n - R_{n-1}) P_n, not a trapezoid: linear
-  interpolation between PR points is too optimistic (scikit-learn docs; Davis and Goadrich 2006).
+  interpolation between PR points "can be too optimistic" (scikit-learn docs).
 """
 
 from __future__ import annotations
