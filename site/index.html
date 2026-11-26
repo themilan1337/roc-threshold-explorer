@@ -33,11 +33,23 @@
     <label class="check"><input type="checkbox" id="linkSd"> Same spread (SD) for both groups</label>
     <label class="check"><input type="checkbox" id="weighted"> Scale curves by number of people (prevalence)</label>
 
+    <fieldset class="mode">
+      <legend>Curves from</legend>
+      <label class="check"><input type="radio" name="mode" value="exact" id="modeExact" checked> The two distributions (exact)</label>
+      <label class="check"><input type="radio" name="mode" value="sample" id="modeSample"> A random sample of patients</label>
+      <div id="sampleBox" hidden>
+        <p class="tbl-ctl"><label for="n1">People with the disease</label> <input id="n1" type="number" min="1" max="5000" step="1" value="50"></p>
+        <p class="tbl-ctl"><label for="n0">People without it</label> <input id="n0" type="number" min="1" max="5000" step="1" value="200"></p>
+        <button type="button" id="redraw">Draw a new sample</button>
+        <p class="hint">Each draw gives slightly different curves, as a real study would. The exact curves stay in the charts as dashed lines for comparison. PPV and precision use the prevalence above, so they do not depend on how many of each group you draw.</p>
+      </div>
+    </fieldset>
+
     <div class="actions">
       <button type="button" id="copyLink">Copy link to these settings</button>
       <span id="copyNote" role="status"></span>
     </div>
-    <p class="hint">A score above the threshold counts as a positive test. Everything is calculated from the two normal distributions, with no random sampling, so the numbers do not wobble.</p>
+    <p class="hint" id="modeHint">A score above the threshold counts as a positive test. In exact mode everything is calculated from the two normal distributions, so the numbers do not wobble.</p>
   </section>
 
   <div class="main-col">
@@ -58,6 +70,7 @@
     <section class="metrics" aria-labelledby="m-h">
       <h2 id="m-h">At this threshold</h2>
       <dl id="metricList"></dl>
+      <p class="hint">Sensitivity and specificity belong to the test and stay the same at any prevalence. PPV and NPV also depend on how common the disease is: PPV = sens x prev / (sens x prev + (1 - spec) x (1 - prev)), so a rare disease turns many positive results into false alarms.</p>
     </section>
 
     <div class="two">
@@ -69,26 +82,26 @@
       <section class="card" aria-labelledby="pr-h">
         <h2 id="pr-h">Precision-recall curve</h2>
         <svg id="pr" viewBox="0 0 400 400" role="img" aria-label="Precision-recall curve"></svg>
-        <p class="hint">Precision (PPV) against recall (sensitivity). The dashed line is the prevalence. Drag the dot.</p>
+        <p class="hint">Precision (PPV) against recall (sensitivity). Drag the dot. The dashed line at the prevalence is a test with no skill: it is where the curve sits when the two groups score the same (on the ROC chart that is the diagonal). Lower the prevalence and this whole curve drops, while the ROC curve stays where it is.</p>
       </section>
     </div>
 
     <section class="card" aria-labelledby="tbl-h">
       <h2 id="tbl-h">What happens to a group of people</h2>
-      <p class="tbl-ctl"><label for="N">Number of people</label> <input id="N" type="number" min="10" max="1000000" step="10" value="1000"></p>
+      <p class="tbl-ctl" id="Nrow"><label for="N">Number of people</label> <input id="N" type="number" min="10" max="1000000" step="10" value="1000"></p>
       <table id="counts">
         <caption class="sr">Expected counts by true disease status and test result</caption>
         <thead><tr><th scope="col"></th><th scope="col">Disease</th><th scope="col">No disease</th><th scope="col">Total</th></tr></thead>
         <tbody></tbody>
       </table>
-      <p class="hint">Expected counts, rounded to whole people.</p>
+      <p class="hint" id="tblHint">Expected counts, rounded to whole people.</p>
     </section>
   </div>
 </main>
 
 <footer class="wrap foot">
   <p>For teaching the trade-offs of a test threshold.</p>
-  <p>Definitions: PPV = sens x prev / (sens x prev + (1 - spec) x (1 - prev)); AUC = P(a random disease score is above a random no-disease score) = Phi((mean1 - mean0) / sqrt(sd0^2 + sd1^2)). The page runs entirely in your browser; nothing is sent anywhere.</p>
+  <p>Definitions: PPV = sens x prev / (sens x prev + (1 - spec) x (1 - prev)); AUC = P(a random disease score is above a random no-disease score) = Phi((mean1 - mean0) / sqrt(sd0^2 + sd1^2)). In sample mode the AUC is the share of (disease, no-disease) pairs in the sample ranked the right way, and average precision is the step sum of precision times each rise in recall (the scikit-learn definition), not a straight-line area, which would overstate it. The page runs entirely in your browser; nothing is sent anywhere.</p>
 </footer>
 
 <script src="metrics.js"></script>

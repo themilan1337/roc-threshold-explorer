@@ -65,6 +65,30 @@ f.onload = async () => {
     const posTotal = [...d.querySelectorAll("#counts tbody tr:first-child td")][2].textContent;
     check("summary and table agree on test positives", d.getElementById("summary").textContent.includes(posTotal + " test positive"), posTotal + " | " + d.getElementById("summary").textContent.slice(0, 80));
     check("hash records the settings", w.location.hash.includes("thr=10.05"), w.location.hash);
+
+    // sample mode: seed 1, 50 and 200 people; the numbers come from the sample, the exact ones sit below
+    check("exact mode by default", d.getElementById("modeExact").checked && d.getElementById("sampleBox").hidden, "");
+    d.getElementById("modeSample").click(); await wait(500);
+    const exactLine = (label) => [...d.querySelectorAll("#metricList .m")].find((m) => m.querySelector("dt").textContent === label).querySelector(".exact");
+    check("sample mode shows the sample box", !d.getElementById("sampleBox").hidden, "");
+    check("sample mode keeps the exact value beside the sample value", exactLine("Sensitivity") && exactLine("Sensitivity").textContent === "exact: 0.929", exactLine("Sensitivity") && exactLine("Sensitivity").textContent);
+    const sens = parseFloat(metric("Sensitivity"));
+    check("sample sensitivity is a count out of 50", Math.abs(sens * 50 - Math.round(sens * 50)) < 1e-6, String(sens));
+    const total = [...d.querySelectorAll("#counts tbody tr:last-child td")].map((x) => x.textContent.replace(/,/g, ""));
+    check("sample table totals are 50 / 200 / 250", total.join("/") === "50/200/250", total.join("/"));
+    const tp = [...d.querySelectorAll("#counts tbody tr:first-child td")][0].textContent;
+    check("sample summary and table agree", d.getElementById("summary").textContent.startsWith("In this sample, " + tp + " of the 50"), tp + " | " + d.getElementById("summary").textContent.slice(0, 60));
+    check("ROC shows the exact curve as a dashed line", d.querySelectorAll("#roc .curve.ghost").length === 1 && d.querySelectorAll("#pr .curve.ghost").length === 1, "");
+    check("scores chart shows two histograms", d.querySelectorAll("#dist .hist").length === 2, String(d.querySelectorAll("#dist .hist").length));
+    check("hash records the sample", /mode=s/.test(w.location.hash) && /seed=1(&|$)/.test(w.location.hash) && /n1=50/.test(w.location.hash), w.location.hash);
+    const aucText = metric("AUC");
+    d.getElementById("redraw").click(); await wait(500);
+    check("a new draw changes the seed", !/seed=1(&|$)/.test(w.location.hash), w.location.hash);
+    const n1 = d.getElementById("n1"); n1.value = "5000"; n1.dispatchEvent(new w.Event("change", { bubbles: true })); await wait(800);
+    const n0 = d.getElementById("n0"); n0.value = "5000"; n0.dispatchEvent(new w.Event("change", { bubbles: true })); await wait(800);
+    check("large samples sit near the exact AUC 0.885", Math.abs(parseFloat(metric("AUC")) - 0.885) < 0.02, metric("AUC") + " (seed-1 small sample was " + aucText + ")");
+    d.getElementById("modeExact").click(); await wait(500);
+    check("back to exact mode: no exact lines, no histograms", !exactLine("Sensitivity") && d.querySelectorAll("#dist .hist").length === 0, "");
   } catch (e) { check("no exception", false, String(e)); }
   document.getElementById("out").textContent = results.join("\n") + "\n" + (results.some((x) => x.startsWith("FAIL")) ? "SMOKE FAILED" : "SMOKE OK");
 };

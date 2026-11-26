@@ -72,3 +72,11 @@ td.tp { background: var(--dis-soft); } td.fp { background: var(--non-soft); }
   .panel { position: static; }
   .two { grid-template-columns: minmax(0, 1fr); }
 }
+.mode { border: 1px solid var(--line); border-radius: 8px; margin: 12px 0 0; padding: 8px 12px 10px; }
+.mode legend { font-weight: 600; font-size: .92rem; padding: 0 4px; }
+.mode .tbl-ctl { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 8px 0; }
+.mode .tbl-ctl input { width: 6em; text-align: right; }
+.curve.ghost { stroke: var(--muted); stroke-width: 1.6; stroke-dasharray: 6 4; }
+.hist { fill: none; stroke-width: 1.6; }
+.hist.dis { stroke: var(--dis); } .hist.non { stroke: var(--non); }
+.m .exact { display: block; font-size: .75rem; color: var(--muted); font-weight: 400; }

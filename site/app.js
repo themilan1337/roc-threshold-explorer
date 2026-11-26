@@ -2,7 +2,7 @@
   "use strict";
   var R = window.ROC;
   var NS = "http://www.w3.org/2000/svg";
-  var XMIN = 0, XMAX = 20;
+  var XMIN = 0, XMAX = 20, NMAX = 5000;
 
   var DEFAULTS = { mu0: 9.7, s0: 1.5, mu1: 12.25, s1: 1.5, prev: 0.2, thr: 10 };
   var PRESETS = {
@@ -23,7 +23,7 @@
   ];
 
   var state = Object.assign({}, DEFAULTS);
-  var opts = { linkSd: true, weighted: true, N: 1000 };
+  var opts = { linkSd: true, weighted: true, N: 1000, mode: "exact", n1: 50, n0: 200, seed: 1 };
   var inputs = {};
 
   // ---------- helpers ----------
@@ -53,6 +53,11 @@
       if (q.get("w") === "0") opts.weighted = false;
       var n = parseInt(q.get("n"), 10);
       if (n >= 10 && n <= 1e6) opts.N = n;
+      if (q.get("mode") === "s") opts.mode = "sample";
+      var n1 = parseInt(q.get("n1"), 10), n0 = parseInt(q.get("n0"), 10), seed = parseInt(q.get("seed"), 10);
+      if (n1 >= 1 && n1 <= NMAX) opts.n1 = n1;
+      if (n0 >= 1 && n0 <= NMAX) opts.n0 = n0;
+      if (seed >= 0 && seed < 4294967296) opts.seed = seed;
     } catch (e) { /* hash is a convenience only */ }
     opts.linkSd = state.s0 === state.s1;
   }
@@ -62,6 +67,7 @@
       SPEC.forEach(function (s) { q.set(s.k, +state[s.k].toFixed(4)); });
       if (!opts.weighted) q.set("w", "0");
       if (opts.N !== 1000) q.set("n", opts.N);
+      if (opts.mode === "sample") { q.set("mode", "s"); q.set("n1", opts.n1); q.set("n0", opts.n0); q.set("seed", opts.seed); }
       history.replaceState(null, "", "#" + q.toString());
     } catch (e) { /* file:// or sandbox */ }
   }
@@ -116,6 +122,12 @@
     document.getElementById("linkSd").checked = opts.linkSd;
     document.getElementById("weighted").checked = opts.weighted;
     document.getElementById("N").value = opts.N;
+    var sampled = opts.mode === "sample";
+    document.getElementById(sampled ? "modeSample" : "modeExact").checked = true;
+    document.getElementById("sampleBox").hidden = !sampled;
+    document.getElementById("Nrow").hidden = sampled;
+    document.getElementById("n1").value = opts.n1;
+    document.getElementById("n0").value = opts.n0;
   }
 
   // ---------- charts ----------
@@ -195,6 +207,19 @@
     }, []);
   }
 
+  // Outline histogram of a sample, scaled as a density (count / (n x bin width) x weight) so it sits
+  // on the exact curve it was drawn from. Scores outside the axis are left out of the drawing only.
+  function drawHist(c, xs, weight, ymax, cls) {
+    var bw = 0.5, nb = Math.round((XMAX - XMIN) / bw), bins = new Array(nb).fill(0);
+    xs.forEach(function (x) { var i = Math.floor((x - XMIN) / bw); if (i >= 0 && i < nb) bins[i]++; });
+    var d = "M" + c.X(XMIN, XMIN, XMAX).toFixed(1) + "," + c.y0;
+    bins.forEach(function (k, i) {
+      var y = c.Y(Math.min(ymax, (k / (xs.length * bw)) * weight), 0, ymax).toFixed(1);
+      d += "L" + c.X(XMIN + i * bw, XMIN, XMAX).toFixed(1) + "," + y + "L" + c.X(XMIN + (i + 1) * bw, XMIN, XMAX).toFixed(1) + "," + y;
+    });
+    el("path", { d: d + "L" + c.X(XMAX, XMIN, XMAX).toFixed(1) + "," + c.y0, class: cls }, c.svg);
+  }
+
   function drawDist() {
     var c = dist; c.clear();
     var p = state, wDis = opts.weighted ? p.prev : 1, wNon = opts.weighted ? 1 - p.prev : 1;
@@ -216,6 +241,12 @@
     el("path", { d: areaPath(c, non, ymax, t, XMAX), fill: "var(--non-strong)", stroke: "var(--non)", "stroke-width": 1.2 }, c.svg);
     el("path", { d: areaPath(c, dis, ymax, t, XMAX), fill: "var(--dis-strong)", stroke: "var(--dis)", "stroke-width": 1.2 }, c.svg);
 
+    if (opts.mode === "sample") {
+      var s = sample();
+      drawHist(c, s.dis, wDis, ymax, "hist dis");
+      drawHist(c, s.non, wNon, ymax, "hist non");
+    }
+
     var tx = c.X(t, XMIN, XMAX);
     el("line", { x1: tx, x2: tx, y1: c.y1 - 6, y2: c.y0, class: "thr-line" }, c.svg);
     el("circle", { cx: tx, cy: c.y1 - 6, r: 7, class: "marker" }, c.svg);
@@ -235,15 +266,61 @@
     return curveCache;
   }
 
+  // The current sample and its empirical curve, redrawn only when an input they depend on changes.
+  var sampleCache = null, sampleKey = "", empCache = null, empKey = "";
+  function sample() {
+    var key = [state.mu0, state.s0, state.mu1, state.s1, opts.n1, opts.n0, opts.seed].join("|");
+    if (key !== sampleKey) { sampleCache = R.draw(state, opts.n1, opts.n0, opts.seed); sampleKey = key; }
+    return sampleCache;
+  }
+  function empirical() {
+    var s = sample(), key = sampleKey + "|" + state.prev;
+    if (key !== empKey) { empCache = R.empiricalCurve(s, state.prev); empKey = key; }
+    return empCache;
+  }
+  function sampleMetrics() {
+    var m = R.empiricalMetricsAt(sample(), state.prev, state.thr);
+    m.accuracy = state.prev * m.sens + (1 - state.prev) * m.spec;
+    m.lrPlus = m.fpr > 0 ? m.sens / m.fpr : null;
+    m.lrMinus = m.spec > 0 ? (1 - m.sens) / m.spec : null;
+    return m;
+  }
+
+  function linePath(c, pts, xKey, yKey) {
+    var d = "", pen = false;
+    pts.forEach(function (q) {
+      if (q[yKey] === null) { pen = false; return; }
+      d += (pen ? "L" : "M") + c.X(q[xKey], 0, 1).toFixed(1) + "," + c.Y(q[yKey], 0, 1).toFixed(1); pen = true;
+    });
+    return d;
+  }
+  // Empirical PR as steps: each rise in recall is drawn at the precision reached there, so the area
+  // under the drawn line is exactly the step-sum average precision (no straight-line interpolation).
+  function prSteps(c, pts) {
+    var d = "", r0 = null;
+    pts.forEach(function (q) {
+      if (q.ppv === null) return;
+      var y = c.Y(q.ppv, 0, 1).toFixed(1);
+      if (r0 === null) d += "M" + c.X(0, 0, 1).toFixed(1) + "," + y;
+      else d += "L" + c.X(r0, 0, 1).toFixed(1) + "," + y;
+      d += "L" + c.X(q.tpr, 0, 1).toFixed(1) + "," + y;
+      r0 = q.tpr;
+    });
+    return d;
+  }
+
   function drawROC(m, aucv) {
     var c = roc; c.clear();
     c.axesUnit("1 - specificity (false positive rate)", "Sensitivity (true positive rate)");
-    var pts = curves();
-    var d = pts.map(function (q, i) { return (i ? "L" : "M") + c.X(q.fpr, 0, 1).toFixed(1) + "," + c.Y(q.tpr, 0, 1).toFixed(1); }).join("");
+    var sampled = opts.mode === "sample";
+    var exact = linePath(c, curves(), "fpr", "tpr");
+    var d = sampled ? linePath(c, empirical(), "fpr", "tpr") : exact;
     el("path", { d: d + "L" + c.x1 + "," + c.y0 + "L" + c.x0 + "," + c.y0 + "Z", fill: "var(--accent)", "fill-opacity": 0.08 }, c.svg);
     el("line", { x1: c.x0, y1: c.y0, x2: c.x1, y2: c.y1, class: "base" }, c.svg);
+    if (sampled) el("path", { d: exact, class: "curve ghost" }, c.svg);
     el("path", { d: d, class: "curve" }, c.svg);
-    c.text(c.x1 - 8, c.y0 - 10, "AUC " + aucv.toFixed(3), { "text-anchor": "end", "font-size": 14, style: "fill:var(--ink);font-weight:600" });
+    var label = sampled ? "AUC " + R.empiricalAuc(empirical()).toFixed(3) + " (exact " + aucv.toFixed(3) + ")" : "AUC " + aucv.toFixed(3);
+    c.text(c.x1 - 8, c.y0 - 10, label, { "text-anchor": "end", "font-size": 14, style: "fill:var(--ink);font-weight:600" });
     el("circle", { cx: c.X(m.fpr, 0, 1), cy: c.Y(m.sens, 0, 1), r: 7, class: "marker" }, c.svg);
   }
 
@@ -252,29 +329,34 @@
     c.axesUnit("Recall (sensitivity)", "Precision (PPV)");
     var y = c.Y(state.prev, 0, 1);
     el("line", { x1: c.x0, x2: c.x1, y1: y, y2: y, class: "base" }, c.svg);
-    c.text(c.x1 - 6, y - 5, "prevalence " + state.prev.toFixed(2), { "text-anchor": "end", "font-size": 11 });
-    var d = "", pen = false;
-    curves().forEach(function (q) {
-      if (q.ppv === null) { pen = false; return; }
-      d += (pen ? "L" : "M") + c.X(q.tpr, 0, 1).toFixed(1) + "," + c.Y(q.ppv, 0, 1).toFixed(1); pen = true;
-    });
-    el("path", { d: d, class: "curve" }, c.svg);
-    if (ap !== null) c.text(c.x0 + 8, c.y0 - 10, "Average precision " + ap.toFixed(3), { "font-size": 14, style: "fill:var(--ink);font-weight:600" });
+    c.text(c.x1 - 6, y - 5, "no skill: prevalence " + state.prev.toFixed(2), { "text-anchor": "end", "font-size": 11 });
+    var sampled = opts.mode === "sample";
+    var exact = linePath(c, curves(), "tpr", "ppv");
+    if (sampled) el("path", { d: exact, class: "curve ghost" }, c.svg);
+    el("path", { d: sampled ? prSteps(c, empirical()) : exact, class: "curve" }, c.svg);
+    var apText = ap === null ? null : sampled
+      ? "Average precision " + R.empiricalAp(empirical()).toFixed(3) + " (exact " + ap.toFixed(3) + ")"
+      : "Average precision " + ap.toFixed(3);
+    if (apText) c.text(c.x0 + 8, c.y0 - 10, apText, { "font-size": 14, style: "fill:var(--ink);font-weight:600" });
     if (m.ppv !== null) el("circle", { cx: c.X(m.sens, 0, 1), cy: c.Y(m.ppv, 0, 1), r: 7, class: "marker" }, c.svg);
     else c.text((c.x0 + c.x1) / 2, c.y1 + 40, "No positive results at this threshold: precision is undefined", { "text-anchor": "middle", style: "fill:var(--ink)" });
   }
 
   // ---------- numbers ----------
-  function drawMetrics(m, aucv, ap) {
+  function lr(m) { return (m.lrPlus === null ? "n/a" : m.lrPlus.toFixed(2)) + " / " + (m.lrMinus === null ? "n/a" : m.lrMinus.toFixed(2)); }
+  // m: exact metrics; sm: the sample's metrics in sample mode (shown first, the exact value below it).
+  function drawMetrics(m, aucv, ap, sm) {
+    var pts = sm ? empirical() : null;
+    var v = function (key) { return f3(sm ? sm[key] : m[key]); };
     var items = [
-      ["Sensitivity", f3(m.sens), "diseased people who test positive", true],
-      ["Specificity", f3(m.spec), "healthy people who test negative", true],
-      ["PPV (precision)", f3(m.ppv), "positive results that are real", true],
-      ["NPV", f3(m.npv), "negative results that are real", true],
-      ["AUC", f3(aucv), "area under the ROC curve"],
-      ["Average precision", f3(ap), "area under the PR curve"],
-      ["Accuracy", f3(m.accuracy), "all results that are right"],
-      ["LR+ / LR-", (m.lrPlus === null ? "n/a" : m.lrPlus.toFixed(2)) + " / " + (m.lrMinus === null ? "n/a" : m.lrMinus.toFixed(2)), "likelihood ratios"]
+      ["Sensitivity", v("sens"), "diseased people who test positive", true, f3(m.sens)],
+      ["Specificity", v("spec"), "healthy people who test negative", true, f3(m.spec)],
+      ["PPV (precision)", v("ppv"), "positive results that are real", true, f3(m.ppv)],
+      ["NPV", v("npv"), "negative results that are real", true, f3(m.npv)],
+      ["AUC", f3(sm ? R.empiricalAuc(pts) : aucv), "area under the ROC curve", false, f3(aucv)],
+      ["Average precision", f3(sm ? R.empiricalAp(pts) : ap), "area under the PR curve", false, f3(ap)],
+      ["Accuracy", v("accuracy"), "all results that are right", false, f3(m.accuracy)],
+      ["LR+ / LR-", lr(sm || m), "likelihood ratios", false, lr(m)]
     ];
     var dl = document.getElementById("metricList");
     dl.innerHTML = "";
@@ -282,20 +364,34 @@
       var box = document.createElement("div"); box.className = "m" + (it[3] ? " key" : "");
       var dt = document.createElement("dt"); dt.textContent = it[0];
       var dd = document.createElement("dd"); dd.textContent = it[1];
-      var sm = document.createElement("small"); sm.textContent = it[2];
-      dd.appendChild(sm); box.appendChild(dt); box.appendChild(dd); dl.appendChild(box);
+      var note = document.createElement("small"); note.textContent = it[2];
+      dd.appendChild(note);
+      if (opts.mode === "sample") {
+        var ex = document.createElement("span"); ex.className = "exact"; ex.textContent = "exact: " + it[4]; dd.appendChild(ex);
+      }
+      box.appendChild(dt); box.appendChild(dd); dl.appendChild(box);
     });
   }
 
   // Whole-people counts that add up exactly: the diseased and healthy groups are rounded once, then split.
-  function counts(m) {
+  function counts(m, sm) {
+    if (sm) {
+      var n1 = opts.n1, n0 = opts.n0;
+      return { N: n1 + n0, D: n1, H: n0, tp: sm.tpCount, fn: n1 - sm.tpCount, fp: sm.fpCount, tn: n0 - sm.fpCount };
+    }
     var N = Math.round(opts.N), D = Math.round(state.prev * N), H = N - D;
     var tp = Math.round(m.sens * D), fp = Math.round(m.fpr * H);
     return { N: N, D: D, H: H, tp: tp, fn: D - tp, fp: fp, tn: H - fp };
   }
 
-  function drawSummary(m) {
-    var c = counts(m), n = function (x) { return x.toLocaleString("en-US"); };
+  function drawSummary(m, sm) {
+    var c = counts(m, sm), n = function (x) { return x.toLocaleString("en-US"); };
+    if (sm) {
+      document.getElementById("summary").textContent = "In this sample, " + n(c.tp) + " of the " + n(c.D) +
+        " people with the disease test positive (sensitivity " + pct(sm.sens) + "), and " + n(c.fp) + " of the " + n(c.H) +
+        " without it test positive (specificity " + pct(sm.spec) + "). Draw again to see how much these move.";
+      return;
+    }
     var s = "Out of " + n(c.N) + " people, " + n(c.D) + " have the disease. ";
     s += n(c.tp + c.fp) + " test positive";
     s += m.ppv === null ? "." : ", and " + pct(m.ppv) + " of those truly have it (PPV). ";
@@ -303,8 +399,8 @@
     document.getElementById("summary").textContent = s;
   }
 
-  function drawTable(m) {
-    var c = counts(m), tp = c.tp, fp = c.fp, fn = c.fn, tn = c.tn;
+  function drawTable(m, sm) {
+    var c = counts(m, sm), tp = c.tp, fp = c.fp, fn = c.fn, tn = c.tn;
     var rows = [
       ["Test positive", tp, fp, tp + fp, "tp", "fp"],
       ["Test negative", fn, tn, fn + tn, "", ""]
@@ -326,6 +422,9 @@
       var td = document.createElement("td"); td.textContent = v.toLocaleString("en-US"); tot.appendChild(td);
     });
     body.appendChild(tot);
+    document.getElementById("tblHint").textContent = sm
+      ? "Counts in the sample you drew (not scaled to the prevalence)."
+      : "Expected counts, rounded to whole people.";
   }
 
   var pending = false, skip = null;
@@ -338,9 +437,10 @@
       var m = R.metricsAt(state, state.thr);
       var aucv = R.auc(state);
       var ap = R.averagePrecision(state, 801);
+      var sm = opts.mode === "sample" ? sampleMetrics() : null;
       syncControls(skip);
-      drawDist(); drawROC(m, aucv); drawPR(m, ap);
-      drawMetrics(m, aucv, ap); drawSummary(m); drawTable(m);
+      drawDist(); drawROC(sm || m, aucv); drawPR(sm || m, ap);
+      drawMetrics(m, aucv, ap, sm); drawSummary(m, sm); drawTable(m, sm);
       writeHash();
     });
   }
@@ -398,6 +498,18 @@
     var n = parseInt(ev.target.value, 10);
     opts.N = isFinite(n) ? clamp(n, 10, 1e6) : 1000; render();
   });
+  document.querySelectorAll("input[name=mode]").forEach(function (r) {
+    r.addEventListener("change", function () { opts.mode = r.value; render(); });
+  });
+  ["n1", "n0"].forEach(function (k) {
+    document.getElementById(k).addEventListener("change", function (ev) {
+      var n = parseInt(ev.target.value, 10);
+      opts[k] = isFinite(n) ? clamp(n, 1, NMAX) : opts[k]; render();
+    });
+  });
+  document.getElementById("redraw").addEventListener("click", function () {
+    opts.seed = Math.floor(Math.random() * 4294967296); render();
+  });
   document.getElementById("copyLink").addEventListener("click", function () {
     var note = document.getElementById("copyNote");
     writeHash();
@@ -412,4 +524,5 @@
   window.addEventListener("resize", function () { if (layoutDist()) render(); });
   render();
   window.__rocState = state; // for the browser smoke test
+  window.__rocOpts = opts;
 })();
