@@ -39,6 +39,14 @@ f.onload = async () => {
     const after = parseFloat(d.getElementById("n-thr").value);
     check("dragging the ROC dot changes the threshold", after !== before, before + " -> " + after);
 
+    // the exact PR curve itself must move with prevalence (it was cached without it before 26 Nov)
+    const prPath = () => d.querySelector("#pr path.curve").getAttribute("d");
+    const prBefore = prPath();
+    const pv = d.getElementById("n-prev"); pv.value = "0.01"; pv.dispatchEvent(new w.Event("input", { bubbles: true })); await wait(500);
+    check("PR curve redraws when prevalence changes", prPath() !== prBefore, "same path");
+    pv.value = "0.2"; pv.dispatchEvent(new w.Event("input", { bubbles: true })); await wait(500);
+    check("PR curve returns with prevalence", prPath() === prBefore, "different path");
+
     // prevalence lowers PPV, leaves sensitivity
     const sensBefore = metric("Sensitivity"), ppvBefore = parseFloat(metric("PPV (precision)"));
     const p = d.getElementById("n-prev"); p.value = "0.05"; p.dispatchEvent(new w.Event("input", { bubbles: true })); await wait(500);
@@ -87,6 +95,14 @@ f.onload = async () => {
     check("AUC and AP show their range over 21 samples", spreadLine.length === 2 && /^21 samples: 0\.\d{3} to 0\.\d{3}$/.test(spreadLine[0]), spreadLine.join(" | "));
     check("hash records the overlay", /k=1/.test(w.location.hash), w.location.hash);
     d.getElementById("others").click(); await wait(500);
+    // dragging on the sample ROC puts the dot on the sample curve, at the vertex nearest the pointer
+    const rocS = d.getElementById("roc"), rs = rocS.getBoundingClientRect();
+    rocS.setPointerCapture = () => {};
+    rocS.dispatchEvent(new w.PointerEvent("pointerdown", { clientX: rs.left + rs.width * 0.45, clientY: rs.top + rs.height * 0.2, pointerId: 1, bubbles: true }));
+    rocS.dispatchEvent(new w.PointerEvent("pointerup", { pointerId: 1, bubbles: true })); await wait(500);
+    const dot = rocS.querySelector("circle.marker"), pathD = rocS.querySelector("path.curve:not(.ghost):not(.faint)").getAttribute("d");
+    const onCurve = pathD.includes(parseFloat(dot.getAttribute("cx")).toFixed(1) + "," + parseFloat(dot.getAttribute("cy")).toFixed(1));
+    check("sample drag: the dot sits on a vertex of the sample ROC", onCurve, dot.getAttribute("cx") + "," + dot.getAttribute("cy"));
     const aucText = metric("AUC");
     d.getElementById("redraw").click(); await wait(500);
     check("a new draw changes the seed", !/seed=1(&|$)/.test(w.location.hash), w.location.hash);
@@ -97,7 +113,7 @@ f.onload = async () => {
     check("equal spreads: no warning", d.getElementById("abNote").className === "hint" && d.getElementById("abNote").textContent.startsWith("Binormal form: a = 1.70, b = 1.00"), d.getElementById("abNote").textContent);
     d.getElementById("linkSd").click(); await wait(300);
     const s0 = d.getElementById("n-s0"); s0.value = "3"; s0.dispatchEvent(new w.Event("input", { bubbles: true })); await wait(500);
-    check("unequal spreads: b = 2 and a warning", d.getElementById("abNote").className.includes("warn") && d.getElementById("abNote").textContent.includes("b = 2.00"), d.getElementById("abNote").textContent);
+    check("unequal spreads: b = 2 and a warning with the crossing point", d.getElementById("abNote").className.includes("warn") && d.getElementById("abNote").textContent.includes("b = 2.00") && d.getElementById("abNote").textContent.includes("false positive rate of 0.045"), d.getElementById("abNote").textContent);
     check("back to exact mode: no exact lines, no histograms", !exactLine("Sensitivity") && d.querySelectorAll("#dist .hist").length === 0, "");
   } catch (e) { check("no exception", false, String(e)); }
   document.getElementById("out").textContent = results.join("\n") + "\n" + (results.some((x) => x.startsWith("FAIL")) ? "SMOKE FAILED" : "SMOKE OK");

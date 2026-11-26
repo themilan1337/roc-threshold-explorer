@@ -31,7 +31,7 @@
     <div id="controls"></div>
 
     <label class="check"><input type="checkbox" id="linkSd"> Same spread (SD) for both groups</label>
-    <p class="hint" id="abNote" aria-live="polite"></p>
+    <p class="hint" id="abNote"></p>
     <label class="check"><input type="checkbox" id="weighted"> Scale curves by number of people (prevalence)</label>
 
     <fieldset class="mode">
@@ -103,7 +103,7 @@
 
 <footer class="wrap foot">
   <p>For teaching the trade-offs of a test threshold.</p>
-  <p>Definitions: PPV = sens x prev / (sens x prev + (1 - spec) x (1 - prev)); AUC = P(a random disease score is above a random no-disease score) = Phi((mean1 - mean0) / sqrt(sd0^2 + sd1^2)). In sample mode the AUC is the share of (disease, no-disease) pairs in the sample ranked the right way, and average precision is the step sum of precision times each rise in recall (the scikit-learn definition), not a straight-line area, which would overstate it. The page runs entirely in your browser; nothing is sent anywhere.</p>
+  <p>Definitions: PPV = sens x prev / (sens x prev + (1 - spec) x (1 - prev)); AUC = P(a random disease score is above a random no-disease score) = Phi((mean1 - mean0) / sqrt(sd0^2 + sd1^2)). In sample mode the AUC is the share of (disease, no-disease) pairs in the sample ranked the right way, and average precision (AP) is the step sum of precision times each rise in recall, the standard definition used by scikit-learn; straight lines between widely spaced PR points can overstate the area. The page runs entirely in your browser; nothing is sent anywhere.</p>
 </footer>
 
 <script src="metrics.js"></script>

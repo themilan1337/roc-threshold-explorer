@@ -132,9 +132,15 @@
     document.getElementById("others").checked = opts.others;
     var ab = R.binormalAB(state), note = document.getElementById("abNote");
     var txt = "Binormal form: a = " + ab.a.toFixed(2) + ", b = " + ab.b.toFixed(2) + ", AUC = Phi(a / sqrt(1 + b^2)).";
-    if (Math.abs(ab.b - 1) > 1e-9) txt += " The two spreads differ (b is not 1), so the ROC curve is not symmetric and dips below the chance diagonal at one end (often too little to see).";
-    note.textContent = txt;
-    note.className = Math.abs(ab.b - 1) > 1e-9 ? "hint warn" : "hint";
+    var unequal = Math.abs(ab.b - 1) > 1e-9;
+    if (unequal) {
+      // a + b z = z at z = a / (1 - b): the curve meets the diagonal once, at this false positive rate
+      var cross = R.normCdf(ab.a / (1 - ab.b));
+      txt += " The two spreads differ (b is not 1), so the ROC curve is not symmetric and crosses the chance diagonal once, at a false positive rate of " + cross.toFixed(3) + ".";
+    }
+    if (note.textContent !== txt) note.textContent = txt;
+    var cls = unequal ? "hint warn" : "hint";
+    if (note.className !== cls) note.className = cls;
   }
 
   // ---------- charts ----------
@@ -217,12 +223,13 @@
   // Outline histogram of a sample, scaled as a density (count / (n x bin width) x weight) so it sits
   // on the exact curve it was drawn from. Scores outside the axis are left out of the drawing only.
   function drawHist(c, xs, weight, ymax, cls) {
-    var bw = 0.5, nb = Math.round((XMAX - XMIN) / bw), bins = new Array(nb).fill(0);
+    var bw = clamp(Math.min(state.s0, state.s1) / 2, 0.05, 0.5);  // narrow groups need narrow bins
+    var nb = Math.ceil((XMAX - XMIN) / bw), bins = new Array(nb).fill(0);
     xs.forEach(function (x) { var i = Math.floor((x - XMIN) / bw); if (i >= 0 && i < nb) bins[i]++; });
     var d = "M" + c.X(XMIN, XMIN, XMAX).toFixed(1) + "," + c.y0;
     bins.forEach(function (k, i) {
       var y = c.Y(Math.min(ymax, (k / (xs.length * bw)) * weight), 0, ymax).toFixed(1);
-      d += "L" + c.X(XMIN + i * bw, XMIN, XMAX).toFixed(1) + "," + y + "L" + c.X(XMIN + (i + 1) * bw, XMIN, XMAX).toFixed(1) + "," + y;
+      d += "L" + c.X(XMIN + i * bw, XMIN, XMAX).toFixed(1) + "," + y + "L" + c.X(Math.min(XMAX, XMIN + (i + 1) * bw), XMIN, XMAX).toFixed(1) + "," + y;
     });
     el("path", { d: d + "L" + c.X(XMAX, XMIN, XMAX).toFixed(1) + "," + c.y0, class: cls }, c.svg);
   }
@@ -268,7 +275,7 @@
 
   var curveCache = null, curveKey = "";
   function curves() {
-    var key = [state.mu0, state.s0, state.mu1, state.s1].join("|");
+    var key = [state.mu0, state.s0, state.mu1, state.s1, state.prev].join("|");  // ppv depends on prev
     if (key !== curveKey) { curveCache = R.curves(state, 801); curveKey = key; }
     return curveCache;
   }
@@ -314,7 +321,17 @@
     return m;
   }
 
+  // Path strings are cached on the point array (each chart keeps a fixed drawing size), so moving the
+  // threshold does not rebuild 21 long sample paths.
+  function cachedPath(pts, name, make) {
+    if (!pts._paths) pts._paths = {};
+    if (!(name in pts._paths)) pts._paths[name] = make();
+    return pts._paths[name];
+  }
   function linePath(c, pts, xKey, yKey) {
+    return cachedPath(pts, c.svg.id + xKey + yKey, function () { return linePathRaw(c, pts, xKey, yKey); });
+  }
+  function linePathRaw(c, pts, xKey, yKey) {
     var d = "", pen = false;
     pts.forEach(function (q) {
       if (q[yKey] === null) { pen = false; return; }
@@ -325,6 +342,9 @@
   // Empirical PR as steps: each rise in recall is drawn at the precision reached there, so the area
   // under the drawn line is exactly the step-sum average precision (no straight-line interpolation).
   function prSteps(c, pts) {
+    return cachedPath(pts, "prsteps", function () { return prStepsRaw(c, pts); });
+  }
+  function prStepsRaw(c, pts) {
     var d = "", r0 = null;
     pts.forEach(function (q) {
       if (q.ppv === null) return;
@@ -349,7 +369,7 @@
     if (sampled) el("path", { d: exact, class: "curve ghost" }, c.svg);
     el("path", { d: d, class: "curve" }, c.svg);
     var label = sampled ? "AUC " + R.empiricalAuc(empirical()).toFixed(3) + " (exact " + aucv.toFixed(3) + ")" : "AUC " + aucv.toFixed(3);
-    c.text(c.x1 - 8, c.y0 - 10, label, { "text-anchor": "end", "font-size": 14, style: "fill:var(--ink);font-weight:600" });
+    c.text(c.x1 - 8, c.y0 - 10, label, { "text-anchor": "end", "font-size": 14, style: "fill:var(--ink);font-weight:600", class: "halo" });
     el("circle", { cx: c.X(m.fpr, 0, 1), cy: c.Y(m.sens, 0, 1), r: 7, class: "marker" }, c.svg);
   }
 
@@ -358,16 +378,16 @@
     c.axesUnit("Recall (sensitivity)", "Precision (PPV)");
     var y = c.Y(state.prev, 0, 1);
     el("line", { x1: c.x0, x2: c.x1, y1: y, y2: y, class: "base" }, c.svg);
-    c.text(c.x1 - 6, y - 5, "no skill: prevalence " + state.prev.toFixed(2), { "text-anchor": "end", "font-size": 11 });
+    c.text(c.x0 + 6, y - 5, "no skill = prevalence " + state.prev.toFixed(2), { "font-size": 11, class: "halo" });
     var sampled = opts.mode === "sample";
     var exact = linePath(c, curves(), "tpr", "ppv");
     if (sampled && opts.others) otherCurves().forEach(function (pts) { el("path", { d: prSteps(c, pts), class: "curve faint" }, c.svg); });
     if (sampled) el("path", { d: exact, class: "curve ghost" }, c.svg);
     el("path", { d: sampled ? prSteps(c, empirical()) : exact, class: "curve" }, c.svg);
     var apText = ap === null ? null : sampled
-      ? "Average precision " + R.empiricalAp(empirical()).toFixed(3) + " (exact " + ap.toFixed(3) + ")"
-      : "Average precision " + ap.toFixed(3);
-    if (apText) c.text(c.x0 + 8, c.y0 - 10, apText, { "font-size": 14, style: "fill:var(--ink);font-weight:600" });
+      ? "AP " + R.empiricalAp(empirical()).toFixed(3) + " (exact " + ap.toFixed(3) + ")"
+      : "AP " + ap.toFixed(3);
+    if (apText) c.text(c.x1 - 8, c.y0 - 10, apText, { "text-anchor": "end", "font-size": 14, style: "fill:var(--ink);font-weight:600", class: "halo" });
     if (m.ppv !== null) el("circle", { cx: c.X(m.sens, 0, 1), cy: c.Y(m.ppv, 0, 1), r: 7, class: "marker" }, c.svg);
     else c.text((c.x0 + c.x1) / 2, c.y1 + 40, "No positive results at this threshold: precision is undefined", { "text-anchor": "middle", style: "fill:var(--ink)" });
   }
@@ -384,7 +404,7 @@
       ["PPV (precision)", v("ppv"), "positive results that are real", true, f3(m.ppv)],
       ["NPV", v("npv"), "negative results that are real", true, f3(m.npv)],
       ["AUC", f3(sm ? R.empiricalAuc(pts) : aucv), "area under the ROC curve", false, f3(aucv), R.empiricalAuc],
-      ["Average precision", f3(sm ? R.empiricalAp(pts) : ap), "area under the PR curve", false, f3(ap), R.empiricalAp],
+      ["Average precision (AP)", f3(sm ? R.empiricalAp(pts) : ap), "area under the PR curve", false, f3(ap), R.empiricalAp],
       ["Accuracy", v("accuracy"), "all results that are right", false, f3(m.accuracy)],
       ["LR+ / LR-", lr(sm || m), "likelihood ratios", false, lr(m)]
     ];
@@ -456,7 +476,7 @@
     });
     body.appendChild(tot);
     document.getElementById("tblHint").textContent = sm
-      ? "Counts in the sample you drew (not scaled to the prevalence)."
+      ? "Counts in the sample you drew. PPV, NPV and accuracy above use the prevalence instead, so they match these counts only when the two group sizes are in the ratio of the prevalence (as 50 and 200 are for 0.2)."
       : "Expected counts, rounded to whole people.";
   }
 
@@ -493,14 +513,21 @@
     c.svg.addEventListener("pointerup", function () { down = false; });
     c.svg.addEventListener("pointercancel", function () { down = false; });
   }
+  // The threshold of the curve point nearest the pointer. In sample mode the points are the sample's:
+  // point i counts every score down to its own as positive, so the threshold goes halfway to the next
+  // lower score (the test is "score above threshold").
   function nearest(c, pt, xKey, yKey) {
-    var best = null, bd = Infinity;
-    curves().forEach(function (q) {
+    var sampled = opts.mode === "sample", pts = sampled ? empirical() : curves(), best = -1, bd = Infinity;
+    pts.forEach(function (q, i) {
       if (q[yKey] === null) return;
       var dx = c.X(q[xKey], 0, 1) - pt.x, dy = c.Y(q[yKey], 0, 1) - pt.y, d = dx * dx + dy * dy;
-      if (d < bd) { bd = d; best = q; }
+      if (d < bd) { bd = d; best = i; }
     });
-    return best ? best.t : state.thr;
+    if (best < 0) return state.thr;
+    if (!sampled) return pts[best].t;
+    if (best === 0) return pts.length > 1 ? pts[1].t + 0.01 : state.thr;  // nobody positive
+    var next = pts[best + 1];
+    return next ? (pts[best].t + next.t) / 2 : pts[best].t - 0.01;       // last point: everyone positive
   }
   drag(dist, function (pt) { return clamp(XMIN + ((pt.x - dist.x0) / (dist.x1 - dist.x0)) * (XMAX - XMIN), XMIN, XMAX); });
   drag(roc, function (pt) { return nearest(roc, pt, "fpr", "tpr"); });
