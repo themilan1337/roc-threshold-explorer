@@ -95,10 +95,87 @@
     return area;
   }
 
+  // ---------- sampling-noise mode (mirrors src/roc_calc/sampling.py) ----------
+  // mulberry32: a small seeded generator, so one seed gives the same draw in Python and here.
+  function mulberry32(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = Math.imul(a ^ (a >>> 15), a | 1);
+      t = (t + Math.imul(t ^ (t >>> 7), t | 61)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Box-Muller, both values of each pair used.
+  function normalDraws(rand, n, mu, s) {
+    var out = [];
+    while (out.length < n) {
+      var r = Math.sqrt(-2 * Math.log(1 - rand())), a = 2 * Math.PI * rand();
+      out.push(mu + s * r * Math.cos(a));
+      if (out.length < n) out.push(mu + s * r * Math.sin(a));
+    }
+    return out;
+  }
+
+  // Disease scores first, then no-disease scores, from one stream.
+  function draw(p, n1, n0, seed) {
+    var rand = mulberry32(seed);
+    return { dis: normalDraws(rand, n1, p.mu1, p.s1), non: normalDraws(rand, n0, p.mu0, p.s0) };
+  }
+
+  // Precision uses the page's prevalence, not the sample's class ratio.
+  function ppvOf(prev, tpr, fpr) { return ratio(prev * tpr, prev * tpr + (1 - prev) * fpr); }
+
+  // Points at every distinct score, highest first, from (0, 0) to (1, 1); ties enter together.
+  function empiricalCurve(sample, prev) {
+    var n1 = sample.dis.length, n0 = sample.non.length, all = [];
+    sample.dis.forEach(function (x) { all.push([x, 1]); });
+    sample.non.forEach(function (x) { all.push([x, 0]); });
+    all.sort(function (a, b) { return b[0] - a[0]; });
+    var pts = [{ t: Infinity, tpr: 0, fpr: 0, ppv: null }], k1 = 0, k0 = 0, i = 0;
+    while (i < all.length) {
+      var x = all[i][0];
+      while (i < all.length && all[i][0] === x) { if (all[i][1]) k1++; else k0++; i++; }
+      pts.push({ t: x, tpr: k1 / n1, fpr: k0 / n0, ppv: ppvOf(prev, k1 / n1, k0 / n0) });
+    }
+    return pts;
+  }
+
+  // Trapezoids under the empirical ROC: equal to the Mann-Whitney statistic, ties counted half.
+  function empiricalAuc(pts) {
+    var a = 0;
+    for (var i = 1; i < pts.length; i++) a += (pts[i].fpr - pts[i - 1].fpr) * (pts[i].tpr + pts[i - 1].tpr) / 2;
+    return a;
+  }
+
+  // Step sum AP = sum (R_n - R_{n-1}) P_n, as sklearn.metrics.average_precision_score.
+  function empiricalAp(pts) {
+    var area = 0, r0 = 0;
+    pts.forEach(function (c) {
+      if (c.ppv !== null && c.tpr > r0) { area += (c.tpr - r0) * c.ppv; r0 = c.tpr; }
+    });
+    return area;
+  }
+
+  function empiricalMetricsAt(sample, prev, t) {
+    var above = function (xs) { return xs.filter(function (x) { return x > t; }).length; };
+    var tp = above(sample.dis), fp = above(sample.non);
+    var sens = tp / sample.dis.length, fpr = fp / sample.non.length, spec = 1 - fpr;
+    return {
+      sens: sens, spec: spec, fpr: fpr,
+      ppv: ppvOf(prev, sens, fpr),
+      npv: ratio(spec * (1 - prev), spec * (1 - prev) + (1 - sens) * prev),
+      tpCount: tp, fpCount: fp
+    };
+  }
+
   var api = {
     erfc: erfc, normCdf: normCdf, normSf: normSf, normPdf: normPdf,
     tprAt: tprAt, fprAt: fprAt, metricsAt: metricsAt, auc: auc,
-    curves: curves, averagePrecision: averagePrecision
+    curves: curves, averagePrecision: averagePrecision,
+    mulberry32: mulberry32, draw: draw, empiricalCurve: empiricalCurve,
+    empiricalAuc: empiricalAuc, empiricalAp: empiricalAp, empiricalMetricsAt: empiricalMetricsAt
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ROC = api;

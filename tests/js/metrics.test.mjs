@@ -34,3 +34,28 @@ test("every golden case matches the Python reference", () => {
     close(R.averagePrecision(g.p), g.ap, 1e-7, `ap ${JSON.stringify(g.p)}`);
   }
 });
+
+const goldenSampling = JSON.parse(readFileSync(join(here, "../golden_sampling.json"), "utf8"));
+
+test("mulberry32 gives the reference stream", () => {
+  const r = R.mulberry32(1);
+  close(r(), 0.6270739405881613, 1e-15, "first");
+  close(r(), 0.002735721180215478, 1e-15, "second");
+});
+
+test("sampling mode matches the Python reference draw for draw", () => {
+  assert.ok(goldenSampling.length >= 16);
+  for (const g of goldenSampling) {
+    const s = R.draw(g.p, g.n1, g.n0, g.seed);
+    assert.equal(s.dis.length, g.n1);
+    assert.equal(s.non.length, g.n0);
+    g.dis_head.forEach((x, i) => close(s.dis[i], x, 1e-12, `dis[${i}] seed ${g.seed}`));
+    g.non_head.forEach((x, i) => close(s.non[i], x, 1e-12, `non[${i}] seed ${g.seed}`));
+    const pts = R.empiricalCurve(s, g.p.prev);
+    assert.equal(pts.length, g.points);
+    close(R.empiricalAuc(pts), g.auc, 1e-12, `auc seed ${g.seed}`);
+    close(R.empiricalAp(pts), g.ap, 1e-12, `ap seed ${g.seed}`);
+    const m = R.empiricalMetricsAt(s, g.p.prev, g.thr);
+    for (const key of ["sens", "spec", "ppv", "npv"]) close(m[key], g.metrics[key], 1e-12, `${key} seed ${g.seed}`);
+  }
+});

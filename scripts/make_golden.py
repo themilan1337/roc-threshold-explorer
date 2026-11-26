@@ -1,4 +1,5 @@
-"""Write tests/golden.json: Python reference values that the JavaScript tests must match.
+"""Write tests/golden.json and tests/golden_sampling.json: Python reference values that the
+JavaScript tests must match.
 
 Run: uv run python scripts/make_golden.py
 """
@@ -8,8 +9,16 @@ import random
 from pathlib import Path
 
 from roc_calc.metrics import Params, auc, average_precision, metrics_at
+from roc_calc.sampling import (
+    draw,
+    empirical_ap,
+    empirical_auc,
+    empirical_curve,
+    empirical_metrics_at,
+)
 
 OUT = Path(__file__).resolve().parent.parent / "tests" / "golden.json"
+OUT_SAMPLING = OUT.with_name("golden_sampling.json")
 
 
 def cases() -> list[Params]:
@@ -62,6 +71,30 @@ def main() -> None:
         )
     OUT.write_text(json.dumps(out, indent=1))
     print(f"wrote {len(out)} cases to {OUT}")
+
+    sampled = []
+    rng = random.Random(2026)
+    for p in cases()[:8] + cases()[12:20]:
+        n1, n0, seed = rng.randint(1, 300), rng.randint(1, 300), rng.randrange(1 << 32)
+        dis, non = draw(p, n1, n0, seed)
+        pts = empirical_curve(dis, non, p.prev)
+        sampled.append(
+            {
+                "p": {"mu0": p.mu0, "s0": p.s0, "mu1": p.mu1, "s1": p.s1, "prev": p.prev},
+                "thr": p.thr,
+                "n1": n1,
+                "n0": n0,
+                "seed": seed,
+                "dis_head": dis[:5],
+                "non_head": non[:5],
+                "points": len(pts),
+                "auc": empirical_auc(dis, non),
+                "ap": empirical_ap(pts),
+                "metrics": empirical_metrics_at(dis, non, p.prev, p.thr),
+            }
+        )
+    OUT_SAMPLING.write_text(json.dumps(sampled, indent=1))
+    print(f"wrote {len(sampled)} sampling cases to {OUT_SAMPLING}")
 
 
 if __name__ == "__main__":
