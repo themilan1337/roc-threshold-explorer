@@ -31,6 +31,7 @@
     <div id="controls"></div>
 
     <label class="check"><input type="checkbox" id="linkSd"> Same spread (SD) for both groups</label>
+    <p class="hint" id="abNote" aria-live="polite"></p>
     <label class="check"><input type="checkbox" id="weighted"> Scale curves by number of people (prevalence)</label>
 
     <fieldset class="mode">
@@ -41,6 +42,7 @@
         <p class="tbl-ctl"><label for="n1">People with the disease</label> <input id="n1" type="number" min="1" max="5000" step="1" value="50"></p>
         <p class="tbl-ctl"><label for="n0">People without it</label> <input id="n0" type="number" min="1" max="5000" step="1" value="200"></p>
         <button type="button" id="redraw">Draw a new sample</button>
+        <label class="check"><input type="checkbox" id="others"> Also show 20 other samples of the same size</label>
         <p class="hint">Each draw gives slightly different curves, as a real study would. The exact curves stay in the charts as dashed lines for comparison. PPV and precision use the prevalence above, so they do not depend on how many of each group you draw.</p>
       </div>
     </fieldset>
@@ -82,7 +84,7 @@
       <section class="card" aria-labelledby="pr-h">
         <h2 id="pr-h">Precision-recall curve</h2>
         <svg id="pr" viewBox="0 0 400 400" role="img" aria-label="Precision-recall curve"></svg>
-        <p class="hint">Precision (PPV) against recall (sensitivity). Drag the dot. The dashed line at the prevalence is a test with no skill: it is where the curve sits when the two groups score the same (on the ROC chart that is the diagonal). Lower the prevalence and this whole curve drops, while the ROC curve stays where it is.</p>
+        <p class="hint">Precision (PPV) against recall (sensitivity). Drag the dot. The dashed line at the prevalence is a test with no skill: it is where the curve sits when the two groups score the same (on the ROC chart that is the diagonal). Lower the prevalence and this whole curve drops, while the ROC curve stays where it is. Neither area is the better summary in general: AUC-PR is not always the right choice when the disease is rare (McDermott et al., NeurIPS 2024), so read both charts.</p>
       </section>
     </div>
 

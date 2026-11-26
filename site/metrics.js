@@ -60,6 +60,9 @@
     };
   }
 
+  // Standard binormal parameters: ROC(f) = Phi(a + b Phi^-1(f)), AUC = Phi(a / sqrt(1 + b^2)).
+  function binormalAB(p) { return { a: (p.mu1 - p.mu0) / p.s1, b: p.s0 / p.s1 }; }
+
   function auc(p) { return normCdf((p.mu1 - p.mu0) / Math.sqrt(p.s0 * p.s0 + p.s1 * p.s1)); }
 
   // Threshold grid shared by the curves and the average-precision integral.
@@ -172,7 +175,7 @@
 
   var api = {
     erfc: erfc, normCdf: normCdf, normSf: normSf, normPdf: normPdf,
-    tprAt: tprAt, fprAt: fprAt, metricsAt: metricsAt, auc: auc,
+    tprAt: tprAt, fprAt: fprAt, metricsAt: metricsAt, auc: auc, binormalAB: binormalAB,
     curves: curves, averagePrecision: averagePrecision,
     mulberry32: mulberry32, draw: draw, empiricalCurve: empiricalCurve,
     empiricalAuc: empiricalAuc, empiricalAp: empiricalAp, empiricalMetricsAt: empiricalMetricsAt

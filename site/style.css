@@ -80,3 +80,5 @@ td.tp { background: var(--dis-soft); } td.fp { background: var(--non-soft); }
 .hist { fill: none; stroke-width: 1.6; }
 .hist.dis { stroke: var(--dis); } .hist.non { stroke: var(--non); }
 .m .exact { display: block; font-size: .75rem; color: var(--muted); font-weight: 400; }
+.curve.faint { stroke: var(--accent); stroke-width: 1; stroke-opacity: .28; }
+#abNote.warn { color: var(--ink); border-left: 3px solid var(--dis); padding-left: 8px; }

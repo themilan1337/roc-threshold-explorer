@@ -121,3 +121,35 @@ def test_javascript_matches_python_golden_values():
         cwd=ROOT,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_binormal_form_and_auc_closed_form():
+    # ROC(f) = Phi(a + b Phi^-1(f)) and AUC = Phi(a / sqrt(1 + b^2)) (pROC auc docs; easyROC).
+    from statistics import NormalDist
+
+    from roc_calc.metrics import binormal_ab
+
+    nd = NormalDist()
+    for p in (BASE, Params(9.7, 1.0, 12.25, 2.0, 0.3), Params(10, 2.5, 11, 0.8, 0.1)):
+        a, b = binormal_ab(p)
+        assert auc(p) == pytest.approx(nd.cdf(a / math.sqrt(1 + b * b)), abs=1e-12)
+        for c in curves(p, 201):
+            if 1e-12 < c["fpr"] < 1 - 1e-12:
+                assert c["tpr"] == pytest.approx(nd.cdf(a + b * nd.inv_cdf(c["fpr"])), abs=1e-9)
+
+
+def test_unequal_sds_make_the_roc_cross_the_diagonal():
+    # a + b z = z at z = a / (1 - b): with b != 1 the curve meets the chance line there.
+    from statistics import NormalDist
+
+    from roc_calc.metrics import binormal_ab, fpr_at, tpr_at
+
+    nd = NormalDist()
+    p = Params(9.7, 3.0, 12.25, 1.5, 0.2)  # b = 2
+    a, b = binormal_ab(p)
+    f = nd.cdf(a / (1 - b))
+    t = p.mu0 + p.s0 * nd.inv_cdf(1 - f)  # the threshold where FPR = f
+    assert fpr_at(p, t) == pytest.approx(f)
+    assert tpr_at(p, t) == pytest.approx(f, abs=1e-9)
+    strict = p.mu0 + 5 * p.s0  # a very high threshold: the wider no-disease tail wins
+    assert tpr_at(p, strict) < fpr_at(p, strict)

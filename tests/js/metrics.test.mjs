@@ -31,6 +31,8 @@ test("every golden case matches the Python reference", () => {
     close(m.lrPlus, g.metrics.lr_plus, 1e-6 * Math.max(1, Math.abs(g.metrics.lr_plus ?? 0)), "lr+");
     close(m.lrMinus, g.metrics.lr_minus, 1e-6 * Math.max(1, Math.abs(g.metrics.lr_minus ?? 0)), "lr-");
     close(R.auc(g.p), g.auc, 1e-9, "auc");
+    const ab = R.binormalAB(g.p);
+    close(R.normCdf(ab.a / Math.sqrt(1 + ab.b * ab.b)), g.auc, 1e-9, "auc from a and b");
     close(R.averagePrecision(g.p), g.ap, 1e-7, `ap ${JSON.stringify(g.p)}`);
   }
 });

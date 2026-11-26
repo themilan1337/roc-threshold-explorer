@@ -90,3 +90,8 @@ def average_precision(p: Params, n: int = 2001) -> float | None:
         area += (c["tpr"] - r0) * (c["ppv"] + p0) / 2
         r0, p0 = c["tpr"], c["ppv"]
     return area
+
+
+def binormal_ab(p: Params) -> tuple[float, float]:
+    """Standard binormal parameters: ROC(f) = Phi(a + b Phi^-1(f)), a = (mu1-mu0)/s1, b = s0/s1."""
+    return (p.mu1 - p.mu0) / p.s1, p.s0 / p.s1

@@ -23,7 +23,7 @@
   ];
 
   var state = Object.assign({}, DEFAULTS);
-  var opts = { linkSd: true, weighted: true, N: 1000, mode: "exact", n1: 50, n0: 200, seed: 1 };
+  var opts = { linkSd: true, weighted: true, N: 1000, mode: "exact", n1: 50, n0: 200, seed: 1, others: false };
   var inputs = {};
 
   // ---------- helpers ----------
@@ -58,6 +58,7 @@
       if (n1 >= 1 && n1 <= NMAX) opts.n1 = n1;
       if (n0 >= 1 && n0 <= NMAX) opts.n0 = n0;
       if (seed >= 0 && seed < 4294967296) opts.seed = seed;
+      if (q.get("k") === "1") opts.others = true;
     } catch (e) { /* hash is a convenience only */ }
     opts.linkSd = state.s0 === state.s1;
   }
@@ -67,7 +68,7 @@
       SPEC.forEach(function (s) { q.set(s.k, +state[s.k].toFixed(4)); });
       if (!opts.weighted) q.set("w", "0");
       if (opts.N !== 1000) q.set("n", opts.N);
-      if (opts.mode === "sample") { q.set("mode", "s"); q.set("n1", opts.n1); q.set("n0", opts.n0); q.set("seed", opts.seed); }
+      if (opts.mode === "sample") { q.set("mode", "s"); q.set("n1", opts.n1); q.set("n0", opts.n0); q.set("seed", opts.seed); if (opts.others) q.set("k", "1"); }
       history.replaceState(null, "", "#" + q.toString());
     } catch (e) { /* file:// or sandbox */ }
   }
@@ -128,6 +129,12 @@
     document.getElementById("Nrow").hidden = sampled;
     document.getElementById("n1").value = opts.n1;
     document.getElementById("n0").value = opts.n0;
+    document.getElementById("others").checked = opts.others;
+    var ab = R.binormalAB(state), note = document.getElementById("abNote");
+    var txt = "Binormal form: a = " + ab.a.toFixed(2) + ", b = " + ab.b.toFixed(2) + ", AUC = Phi(a / sqrt(1 + b^2)).";
+    if (Math.abs(ab.b - 1) > 1e-9) txt += " The two spreads differ (b is not 1), so the ROC curve is not symmetric and dips below the chance diagonal at one end (often too little to see).";
+    note.textContent = txt;
+    note.className = Math.abs(ab.b - 1) > 1e-9 ? "hint warn" : "hint";
   }
 
   // ---------- charts ----------
@@ -278,6 +285,27 @@
     if (key !== empKey) { empCache = R.empiricalCurve(s, state.prev); empKey = key; }
     return empCache;
   }
+  // 20 more samples of the same size (seeds derived from the current one), for the spread of the curves.
+  var OTHERS = 20, othersCache = null, othersKey = "";
+  function otherCurves() {
+    empirical();  // refreshes empKey
+    var key = empKey;
+    if (key !== othersKey) {
+      othersCache = [];
+      for (var k = 1; k <= OTHERS; k++) {
+        var seed = (opts.seed + Math.imul(k, 0x9E3779B9)) >>> 0;
+        othersCache.push(R.empiricalCurve(R.draw(state, opts.n1, opts.n0, seed), state.prev));
+      }
+      othersKey = key;
+    }
+    return othersCache;
+  }
+  // Lowest and highest value of f over the current sample and the 20 others.
+  function spread(f) {
+    var vals = otherCurves().map(f).concat([f(empirical())]);
+    return Math.min.apply(null, vals).toFixed(3) + " to " + Math.max.apply(null, vals).toFixed(3);
+  }
+
   function sampleMetrics() {
     var m = R.empiricalMetricsAt(sample(), state.prev, state.thr);
     m.accuracy = state.prev * m.sens + (1 - state.prev) * m.spec;
@@ -317,6 +345,7 @@
     var d = sampled ? linePath(c, empirical(), "fpr", "tpr") : exact;
     el("path", { d: d + "L" + c.x1 + "," + c.y0 + "L" + c.x0 + "," + c.y0 + "Z", fill: "var(--accent)", "fill-opacity": 0.08 }, c.svg);
     el("line", { x1: c.x0, y1: c.y0, x2: c.x1, y2: c.y1, class: "base" }, c.svg);
+    if (sampled && opts.others) otherCurves().forEach(function (pts) { el("path", { d: linePath(c, pts, "fpr", "tpr"), class: "curve faint" }, c.svg); });
     if (sampled) el("path", { d: exact, class: "curve ghost" }, c.svg);
     el("path", { d: d, class: "curve" }, c.svg);
     var label = sampled ? "AUC " + R.empiricalAuc(empirical()).toFixed(3) + " (exact " + aucv.toFixed(3) + ")" : "AUC " + aucv.toFixed(3);
@@ -332,6 +361,7 @@
     c.text(c.x1 - 6, y - 5, "no skill: prevalence " + state.prev.toFixed(2), { "text-anchor": "end", "font-size": 11 });
     var sampled = opts.mode === "sample";
     var exact = linePath(c, curves(), "tpr", "ppv");
+    if (sampled && opts.others) otherCurves().forEach(function (pts) { el("path", { d: prSteps(c, pts), class: "curve faint" }, c.svg); });
     if (sampled) el("path", { d: exact, class: "curve ghost" }, c.svg);
     el("path", { d: sampled ? prSteps(c, empirical()) : exact, class: "curve" }, c.svg);
     var apText = ap === null ? null : sampled
@@ -353,8 +383,8 @@
       ["Specificity", v("spec"), "healthy people who test negative", true, f3(m.spec)],
       ["PPV (precision)", v("ppv"), "positive results that are real", true, f3(m.ppv)],
       ["NPV", v("npv"), "negative results that are real", true, f3(m.npv)],
-      ["AUC", f3(sm ? R.empiricalAuc(pts) : aucv), "area under the ROC curve", false, f3(aucv)],
-      ["Average precision", f3(sm ? R.empiricalAp(pts) : ap), "area under the PR curve", false, f3(ap)],
+      ["AUC", f3(sm ? R.empiricalAuc(pts) : aucv), "area under the ROC curve", false, f3(aucv), R.empiricalAuc],
+      ["Average precision", f3(sm ? R.empiricalAp(pts) : ap), "area under the PR curve", false, f3(ap), R.empiricalAp],
       ["Accuracy", v("accuracy"), "all results that are right", false, f3(m.accuracy)],
       ["LR+ / LR-", lr(sm || m), "likelihood ratios", false, lr(m)]
     ];
@@ -368,6 +398,9 @@
       dd.appendChild(note);
       if (opts.mode === "sample") {
         var ex = document.createElement("span"); ex.className = "exact"; ex.textContent = "exact: " + it[4]; dd.appendChild(ex);
+        if (opts.others && it[5]) {
+          var sp = document.createElement("span"); sp.className = "exact spread"; sp.textContent = "21 samples: " + spread(it[5]); dd.appendChild(sp);
+        }
       }
       box.appendChild(dt); box.appendChild(dd); dl.appendChild(box);
     });
@@ -507,6 +540,7 @@
       opts[k] = isFinite(n) ? clamp(n, 1, NMAX) : opts[k]; render();
     });
   });
+  document.getElementById("others").addEventListener("change", function (ev) { opts.others = ev.target.checked; render(); });
   document.getElementById("redraw").addEventListener("click", function () {
     opts.seed = Math.floor(Math.random() * 4294967296); render();
   });
