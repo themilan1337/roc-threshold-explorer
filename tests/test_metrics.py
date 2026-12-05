@@ -161,7 +161,7 @@ def test_unequal_sds_make_the_roc_cross_the_diagonal():
         Params(9.7, 1.5, 12.25, 1.5, 0.2),  # starting values
         Params(9.7, 1.5, 13.5, 1.5, 0.01),  # rare disease preset
         Params(9.0, 1.5, 12.0, 1.5, 0.25),  # a second reference parameter set
-        Params(9.7, 4.0, 16.0, 0.3, 0.2),  # narrow disease group: the old 801-point grid was 0.0015 off
+        Params(9.7, 4.0, 16.0, 0.3, 0.2),  # narrow disease group (old grid: 0.0015 off)
         Params(9.7, 0.05, 12.25, 20.0, 0.01),  # narrow no-disease group, very wide disease group
         Params(10.0, 2.0, 10.0, 0.5, 0.3),  # unequal spreads, same mean
         Params(12.0, 1.0, 8.0, 1.0, 0.5),  # reversed scores
