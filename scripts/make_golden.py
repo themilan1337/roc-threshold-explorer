@@ -8,9 +8,10 @@ import json
 import random
 from pathlib import Path
 
-from roc_calc.metrics import Params, auc, average_precision, metrics_at
+from roc_calc.metrics import Params, auc, auprc, metrics_at
 from roc_calc.sampling import (
     draw,
+    draw_cohort,
     empirical_ap,
     empirical_auc,
     empirical_curve,
@@ -66,7 +67,7 @@ def main() -> None:
                 },
                 "metrics": metrics_at(p, p.thr),
                 "auc": auc(p),
-                "ap": average_precision(p),
+                "auprc": auprc(p),
             }
         )
     OUT.write_text(json.dumps(out, indent=1))
@@ -91,6 +92,30 @@ def main() -> None:
                 "auc": empirical_auc(dis, non),
                 "ap": empirical_ap(pts),
                 "metrics": empirical_metrics_at(dis, non, p.prev, p.thr),
+            }
+        )
+    # A sample of n people (the page's default): the split, then the scores; precision uses the
+    # sample's own share n1 / n.
+    for p in cases()[:8]:
+        n, seed = rng.randint(20, 400), rng.randrange(1 << 32)
+        dis, non = draw_cohort(p, n, seed)
+        share = len(dis) / n
+        pts = empirical_curve(dis, non, share)
+        sampled.append(
+            {
+                "cohort": True,
+                "p": {"mu0": p.mu0, "s0": p.s0, "mu1": p.mu1, "s1": p.s1, "prev": p.prev},
+                "thr": p.thr,
+                "n": n,
+                "n1": len(dis),
+                "n0": len(non),
+                "seed": seed,
+                "dis_head": dis[:5],
+                "non_head": non[:5],
+                "points": len(pts),
+                "auc": empirical_auc(dis, non),
+                "ap": empirical_ap(pts),
+                "metrics": empirical_metrics_at(dis, non, share, p.thr),
             }
         )
     OUT_SAMPLING.write_text(json.dumps(sampled, indent=1))

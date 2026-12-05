@@ -12,9 +12,10 @@ from sklearn.metrics import (
     roc_curve,
 )
 
-from roc_calc.metrics import Params, auc, average_precision, metrics_at
+from roc_calc.metrics import Params, auc, auprc, metrics_at
 from roc_calc.sampling import (
     draw,
+    draw_cohort,
     empirical_ap,
     empirical_auc,
     empirical_curve,
@@ -108,7 +109,7 @@ def test_large_samples_converge_to_the_exact_values():
         (b["fpr"] - a["fpr"]) * (a["tpr"] + b["tpr"]) / 2 for a, b in itertools.pairwise(pts)
     )
     assert area == pytest.approx(auc(BASE), abs=0.005)
-    assert empirical_ap(pts) == pytest.approx(average_precision(BASE), abs=0.01)
+    assert empirical_ap(pts) == pytest.approx(auprc(BASE), abs=0.01)
 
 
 def test_sampling_spread_of_sensitivity_is_binomial():
@@ -123,3 +124,31 @@ def test_identical_groups_give_ap_near_prevalence():
     rng = random.Random(0)
     aps = [empirical_ap(empirical_curve(*draw(p, 200, 200, rng.randrange(1 << 31)), 0.1))]
     assert aps[0] == pytest.approx(0.1, abs=0.05)
+
+
+def test_cohort_split_follows_the_prevalence():
+    # The number with the disease in a sample of 250 is binomial(250, 0.2): mean 50, sd sqrt(40).
+    ks = [len(draw_cohort(BASE, 250, seed)[0]) for seed in range(400)]
+    assert statistics.fmean(ks) == pytest.approx(50, abs=1.0)
+    assert statistics.stdev(ks) == pytest.approx(math.sqrt(250 * 0.2 * 0.8), rel=0.15)
+
+
+def test_cohort_never_leaves_a_group_empty():
+    rare = Params(9.7, 1.5, 13.5, 1.5, 0.001)
+    for seed in range(50):
+        dis, non = draw_cohort(rare, 20, seed)
+        assert len(dis) >= 1 and len(non) >= 1 and len(dis) + len(non) == 20
+
+
+def test_cohort_precision_is_the_plain_count_ratio():
+    # With the sample's own share as the prevalence, precision and AP are sklearn's unweighted ones.
+    dis, non = draw_cohort(BASE, 300, seed=9)
+    share = len(dis) / 300
+    y, s, _ = _sk(dis, non, share)
+    pts = empirical_curve(dis, non, share)
+    prec, _, _ = precision_recall_curve(y, s)
+    assert [c["ppv"] for c in pts[1:]] == pytest.approx(list(prec[:-1][::-1]))
+    assert empirical_ap(pts) == pytest.approx(average_precision_score(y, s))
+    m = empirical_metrics_at(dis, non, share, 10.0)
+    tp, fp = sum(x > 10 for x in dis), sum(x > 10 for x in non)
+    assert m["ppv"] == pytest.approx(tp / (tp + fp))

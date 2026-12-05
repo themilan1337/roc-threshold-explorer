@@ -5,10 +5,13 @@ generator, then compute the empirical ROC and precision-recall curves from those
 
 - Generator: mulberry32 (32-bit integer arithmetic, reproduced bit for bit in JavaScript) and
   the Box-Muller transform, so the page and this module draw the same numbers for one seed.
-- Precision uses the prevalence on the page, not the class ratio of the sample: each disease
-  case counts prev / n1 and each no-disease case (1 - prev) / n0. With n1 / (n1 + n0) equal
-  to the prevalence this is the plain count ratio. scikit-learn gives the same numbers when
-  passed these weights as sample_weight (tests/test_sampling.py).
+- Two designs. A sample of n people (draw_cohort, the page's default since 5 Dec): each person
+  has the disease with probability prev, and precision is the plain count ratio TP / (TP + FP),
+  which is the weighted form below with the sample's own share n1 / n. Fixed group sizes
+  (draw, the page's override): precision uses the prevalence on the page, not the class ratio
+  of the sample, so each disease case counts prev / n1 and each no-disease case
+  (1 - prev) / n0. scikit-learn gives the same numbers when passed these weights as
+  sample_weight (tests/test_sampling.py).
 - A score above the threshold is positive. Curve points are taken at every distinct score,
   highest first, as in sklearn.metrics.roc_curve (drop_intermediate=False).
 - Average precision is the step sum AP = sum_n (R_n - R_{n-1}) P_n, not a trapezoid: linear
@@ -60,6 +63,26 @@ def draw(p: Params, n1: int, n0: int, seed: int) -> tuple[list[float], list[floa
     """Disease scores first, then no-disease scores, from one stream."""
     rand = mulberry32(seed)
     return normal_draws(rand, n1, p.mu1, p.s1), normal_draws(rand, n0, p.mu0, p.s0)
+
+
+def cohort_split(rand, n: int, prev: float, rounds: int = 1000) -> int:
+    """How many of n people have the disease: each one with probability prev (n uniforms per
+    round, u < prev is disease). A round that leaves either group empty is drawn again, since
+    the curves need both groups (the binomial conditioned on 1..n-1); after `rounds` empty
+    rounds the empty group gets one person, which needs n and prev far outside the page's range."""
+    for _ in range(rounds):
+        k = sum(rand() < prev for _ in range(n))
+        if 0 < k < n:
+            return k
+    return 1 if k == 0 else n - 1
+
+
+def draw_cohort(p: Params, n: int, seed: int) -> tuple[list[float], list[float]]:
+    """A sample of n people from the population: the split first (cohort_split), then the
+    disease scores, then the no-disease scores, all from one stream."""
+    rand = mulberry32(seed)
+    n1 = cohort_split(rand, n, p.prev)
+    return normal_draws(rand, n1, p.mu1, p.s1), normal_draws(rand, n - n1, p.mu0, p.s0)
 
 
 def _ppv(prev: float, tpr: float, fpr: float) -> float | None:

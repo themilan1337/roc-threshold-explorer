@@ -84,18 +84,28 @@
     });
   }
 
-  // Average precision: trapezoid area under precision vs recall over the grid, skipping
-  // points where precision is undefined; recall 0 is anchored at the first defined precision.
-  function averagePrecision(p, n) {
-    var pts = curves(p, n || 2001).filter(function (c) { return c.ppv !== null; });
-    if (pts.length < 2) return null;
-    var area = 0, r0 = 0, p0 = pts[0].ppv;
-    for (var i = 0; i < pts.length; i++) {
-      var c = pts[i];
-      area += (c.tpr - r0) * (c.ppv + p0) / 2;
-      r0 = c.tpr; p0 = c.ppv;
+  // Area under the exact precision-recall curve: the integral of precision over recall (Boyd, Eng and
+  // Page 2013, eq. 1). Trapezoids in recall between thresholds at mean + sd * z, z = -10..10 in n steps,
+  // for both groups, so a narrow group is resolved as well as a wide one; thresholds with undefined
+  // precision are skipped and recall 0 is anchored at the first defined precision. Mirrors
+  // metrics.py auprc (within 1e-4 of adaptive quadrature over the page's input range).
+  function auprc(p, n) {
+    n = n || 1001;
+    var ts = [];
+    for (var i = 0; i < n; i++) {
+      var z = -10 + (20 * i) / (n - 1);
+      ts.push(p.mu1 + p.s1 * z, p.mu0 + p.s0 * z);
     }
-    return area;
+    ts.sort(function (x, y) { return y - x; });
+    var area = 0, r0 = 0, p0 = null;
+    ts.forEach(function (t) {
+      var m = metricsAt(p, t);
+      if (m.ppv === null) return;
+      if (p0 === null) p0 = m.ppv;
+      area += (m.sens - r0) * (m.ppv + p0) / 2;
+      r0 = m.sens; p0 = m.ppv;
+    });
+    return p0 === null ? null : area;
   }
 
   // ---------- sampling-noise mode (mirrors src/roc_calc/sampling.py) ----------
@@ -127,7 +137,22 @@
     return { dis: normalDraws(rand, n1, p.mu1, p.s1), non: normalDraws(rand, n0, p.mu0, p.s0) };
   }
 
-  // Precision uses the page's prevalence, not the sample's class ratio.
+  // A sample of n people: each has the disease with probability prev (one uniform each, u < prev);
+  // a round that leaves a group empty is drawn again, since the curves need both groups. Then the
+  // disease scores, then the no-disease scores, from the same stream. Mirrors sampling.py draw_cohort.
+  function drawCohort(p, n, seed) {
+    var rand = mulberry32(seed), k = 0;
+    for (var round = 0; round < 1000; round++) {
+      k = 0;
+      for (var i = 0; i < n; i++) if (rand() < p.prev) k++;
+      if (k > 0 && k < n) break;
+    }
+    if (k === 0) k = 1; else if (k === n) k = n - 1;
+    return { dis: normalDraws(rand, k, p.mu1, p.s1), non: normalDraws(rand, n - k, p.mu0, p.s0) };
+  }
+
+  // Precision at the given prevalence: the page's for fixed group sizes, the sample's own share n1 / n for a
+  // sample of n people (then it is the plain count ratio TP / (TP + FP)).
   function ppvOf(prev, tpr, fpr) { return ratio(prev * tpr, prev * tpr + (1 - prev) * fpr); }
 
   // Points at every distinct score, highest first, from (0, 0) to (1, 1); ties enter together.
@@ -176,8 +201,8 @@
   var api = {
     erfc: erfc, normCdf: normCdf, normSf: normSf, normPdf: normPdf,
     tprAt: tprAt, fprAt: fprAt, metricsAt: metricsAt, auc: auc, binormalAB: binormalAB,
-    curves: curves, averagePrecision: averagePrecision,
-    mulberry32: mulberry32, draw: draw, empiricalCurve: empiricalCurve,
+    curves: curves, auprc: auprc,
+    mulberry32: mulberry32, draw: draw, drawCohort: drawCohort, empiricalCurve: empiricalCurve,
     empiricalAuc: empiricalAuc, empiricalAp: empiricalAp, empiricalMetricsAt: empiricalMetricsAt
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

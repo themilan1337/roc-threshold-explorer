@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from roc_calc.metrics import Params, auc, average_precision, curves, metrics_at
+from roc_calc.metrics import Params, auc, auprc, curves, metrics_at
 
 ROOT = Path(__file__).resolve().parent.parent
 BASE = Params(mu0=9.7, s0=1.5, mu1=12.25, s1=1.5, prev=0.2, thr=10)
@@ -60,7 +60,7 @@ def test_identical_distributions_are_the_chance_case():
         assert m["sens"] == pytest.approx(1 - m["spec"])  # diagonal ROC
         assert m["ppv"] == pytest.approx(0.1)  # PPV equals prevalence
         assert m["npv"] == pytest.approx(0.9)  # NPV equals 1 - prevalence
-    assert average_precision(p) == pytest.approx(0.1, abs=1e-6)
+    assert auprc(p) == pytest.approx(0.1, abs=1e-6)
 
 
 def test_auc_matches_monte_carlo():
@@ -92,10 +92,10 @@ def test_undefined_values_are_none_not_errors():
     assert far_below["npv"] is None and far_below["lr_minus"] is None
 
 
-def test_ap_never_below_prevalence_for_informative_test():
+def test_auprc_never_below_prevalence_for_informative_test():
     p = Params(9.7, 1.5, 12.25, 1.5, 0.2)
-    assert average_precision(p) > p.prev
-    assert 0 < average_precision(p) <= 1
+    assert auprc(p) > p.prev
+    assert 0 < auprc(p) <= 1
 
 
 def test_erfc_reference_values():
@@ -153,3 +153,32 @@ def test_unequal_sds_make_the_roc_cross_the_diagonal():
     assert tpr_at(p, t) == pytest.approx(f, abs=1e-9)
     strict = p.mu0 + 5 * p.s0  # a very high threshold: the wider no-disease tail wins
     assert tpr_at(p, strict) < fpr_at(p, strict)
+
+
+@pytest.mark.parametrize(
+    "p",
+    [
+        Params(9.7, 1.5, 12.25, 1.5, 0.2),  # starting values
+        Params(9.7, 1.5, 13.5, 1.5, 0.01),  # rare disease preset
+        Params(9.0, 1.5, 12.0, 1.5, 0.25),  # a second reference parameter set
+        Params(9.7, 4.0, 16.0, 0.3, 0.2),  # narrow disease group: the old 801-point grid was 0.0015 off
+        Params(9.7, 0.05, 12.25, 20.0, 0.01),  # narrow no-disease group, very wide disease group
+        Params(10.0, 2.0, 10.0, 0.5, 0.3),  # unequal spreads, same mean
+        Params(12.0, 1.0, 8.0, 1.0, 0.5),  # reversed scores
+    ],
+)
+def test_auprc_is_the_integral_of_precision_over_recall(p):
+    # Boyd, Eng and Page 2013, eq. 1: AUPRC = integral of Prec(c) dP(Y <= c), Y = disease scores.
+    from scipy import integrate, stats
+
+    def f(c):
+        tp = p.prev * stats.norm.sf(c, p.mu1, p.s1)
+        fp = (1 - p.prev) * stats.norm.sf(c, p.mu0, p.s0)
+        return (tp / (tp + fp) if tp + fp > 0 else 0.0) * stats.norm.pdf(c, p.mu1, p.s1)
+
+    lo, hi = p.mu1 - 12 * p.s1, p.mu1 + 12 * p.s1
+    cuts = sorted({lo, hi, *(x for x in (p.mu0, p.mu1) if lo < x < hi)})
+    exact = sum(
+        integrate.quad(f, a, b, limit=400, epsabs=1e-13)[0] for a, b in itertools.pairwise(cuts)
+    )
+    assert auprc(p) == pytest.approx(exact, abs=1e-4)

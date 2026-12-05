@@ -33,7 +33,7 @@ test("every golden case matches the Python reference", () => {
     close(R.auc(g.p), g.auc, 1e-9, "auc");
     const ab = R.binormalAB(g.p);
     close(R.normCdf(ab.a / Math.sqrt(1 + ab.b * ab.b)), g.auc, 1e-9, "auc from a and b");
-    close(R.averagePrecision(g.p), g.ap, 1e-7, `ap ${JSON.stringify(g.p)}`);
+    close(R.auprc(g.p), g.auprc, 1e-9, `auprc ${JSON.stringify(g.p)}`);
   }
 });
 
@@ -46,18 +46,20 @@ test("mulberry32 gives the reference stream", () => {
 });
 
 test("sampling mode matches the Python reference draw for draw", () => {
-  assert.ok(goldenSampling.length >= 16);
+  assert.ok(goldenSampling.length >= 24);
+  assert.ok(goldenSampling.filter((g) => g.cohort).length >= 8);
   for (const g of goldenSampling) {
-    const s = R.draw(g.p, g.n1, g.n0, g.seed);
+    const s = g.cohort ? R.drawCohort(g.p, g.n, g.seed) : R.draw(g.p, g.n1, g.n0, g.seed);
+    const prev = g.cohort ? g.n1 / g.n : g.p.prev;
     assert.equal(s.dis.length, g.n1);
     assert.equal(s.non.length, g.n0);
     g.dis_head.forEach((x, i) => close(s.dis[i], x, 1e-12, `dis[${i}] seed ${g.seed}`));
     g.non_head.forEach((x, i) => close(s.non[i], x, 1e-12, `non[${i}] seed ${g.seed}`));
-    const pts = R.empiricalCurve(s, g.p.prev);
+    const pts = R.empiricalCurve(s, prev);
     assert.equal(pts.length, g.points);
     close(R.empiricalAuc(pts), g.auc, 1e-12, `auc seed ${g.seed}`);
     close(R.empiricalAp(pts), g.ap, 1e-12, `ap seed ${g.seed}`);
-    const m = R.empiricalMetricsAt(s, g.p.prev, g.thr);
+    const m = R.empiricalMetricsAt(s, prev, g.thr);
     for (const key of ["sens", "spec", "ppv", "npv"]) close(m[key], g.metrics[key], 1e-12, `${key} seed ${g.seed}`);
   }
 });

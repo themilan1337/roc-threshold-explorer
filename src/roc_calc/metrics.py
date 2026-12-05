@@ -81,15 +81,25 @@ def curves(p: Params, n: int = 801) -> list[dict[str, float | None]]:
     return out
 
 
-def average_precision(p: Params, n: int = 2001) -> float | None:
-    pts = [c for c in curves(p, n) if c["ppv"] is not None]
-    if len(pts) < 2:
-        return None
-    area, r0, p0 = 0.0, 0.0, pts[0]["ppv"]
-    for c in pts:
-        area += (c["tpr"] - r0) * (c["ppv"] + p0) / 2
-        r0, p0 = c["tpr"], c["ppv"]
-    return area
+def auprc(p: Params, n: int = 1001) -> float | None:
+    """Area under the exact precision-recall curve: the integral of precision over recall
+    (Boyd, Eng and Page 2013, eq. 1). Trapezoids in recall between thresholds placed at
+    mean + sd * z, z = -10..10 in n steps, for both groups (so a narrow group is resolved
+    as well as a wide one), skipping thresholds where precision is undefined; recall 0 is
+    anchored at the first defined precision. Within 1e-4 of adaptive quadrature over the
+    page's whole input range (README)."""
+    zs = [-10 + 20 * i / (n - 1) for i in range(n)]
+    ts = sorted([p.mu1 + p.s1 * z for z in zs] + [p.mu0 + p.s0 * z for z in zs], reverse=True)
+    area, r0, p0 = 0.0, 0.0, None
+    for t in ts:
+        m = metrics_at(p, t)
+        if m["ppv"] is None:
+            continue
+        if p0 is None:
+            p0 = m["ppv"]
+        area += (m["sens"] - r0) * (m["ppv"] + p0) / 2
+        r0, p0 = m["sens"], m["ppv"]
+    return None if p0 is None else area
 
 
 def binormal_ab(p: Params) -> tuple[float, float]:
