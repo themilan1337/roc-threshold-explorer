@@ -2,7 +2,7 @@
   "use strict";
   var R = window.ROC;
   var NS = "http://www.w3.org/2000/svg";
-  var XMIN = 0, XMAX = 20, NMAX = 5000;
+  var XMIN = 0, XMAX = 20, NMAX = 5000, NSMIN = 20, NSMAX = 10000;
 
   var DEFAULTS = { mu0: 9.7, s0: 1.5, mu1: 12.25, s1: 1.5, prev: 0.2, thr: 10 };
   var PRESETS = {
@@ -23,7 +23,8 @@
   ];
 
   var state = Object.assign({}, DEFAULTS);
-  var opts = { linkSd: true, weighted: true, N: 1000, mode: "exact", n1: 50, n0: 200, seed: 1, others: false };
+  // ns: sample size (each person has the disease with probability prev); fixed: set n1 and n0 by hand instead
+  var opts = { linkSd: true, weighted: true, N: 1000, mode: "exact", ns: 250, fixed: false, n1: 50, n0: 200, seed: 1, others: false };
   var inputs = {};
 
   // ---------- helpers ----------
@@ -54,9 +55,12 @@
       var n = parseInt(q.get("n"), 10);
       if (n >= 10 && n <= 1e6) opts.N = n;
       if (q.get("mode") === "s") opts.mode = "sample";
-      var n1 = parseInt(q.get("n1"), 10), n0 = parseInt(q.get("n0"), 10), seed = parseInt(q.get("seed"), 10);
+      var n1 = parseInt(q.get("n1"), 10), n0 = parseInt(q.get("n0"), 10), seed = parseInt(q.get("seed"), 10), ns = parseInt(q.get("ns"), 10);
       if (n1 >= 1 && n1 <= NMAX) opts.n1 = n1;
       if (n0 >= 1 && n0 <= NMAX) opts.n0 = n0;
+      if (ns >= NSMIN && ns <= NSMAX) opts.ns = ns;
+      // links made before 5 Dec carry n1 and n0 but no ns: they keep their fixed group sizes
+      if (q.get("fx") === "1" || (q.get("mode") === "s" && q.has("n1") && !q.has("ns"))) opts.fixed = true;
       if (seed >= 0 && seed < 4294967296) opts.seed = seed;
       if (q.get("k") === "1") opts.others = true;
     } catch (e) { /* hash is a convenience only */ }
@@ -68,7 +72,11 @@
       SPEC.forEach(function (s) { q.set(s.k, +state[s.k].toFixed(4)); });
       if (!opts.weighted) q.set("w", "0");
       if (opts.N !== 1000) q.set("n", opts.N);
-      if (opts.mode === "sample") { q.set("mode", "s"); q.set("n1", opts.n1); q.set("n0", opts.n0); q.set("seed", opts.seed); if (opts.others) q.set("k", "1"); }
+      if (opts.mode === "sample") {
+        q.set("mode", "s");
+        if (opts.fixed) { q.set("fx", "1"); q.set("n1", opts.n1); q.set("n0", opts.n0); } else q.set("ns", opts.ns);
+        q.set("seed", opts.seed); if (opts.others) q.set("k", "1");
+      }
       history.replaceState(null, "", "#" + q.toString());
     } catch (e) { /* file:// or sandbox */ }
   }
@@ -127,11 +135,20 @@
     document.getElementById(sampled ? "modeSample" : "modeExact").checked = true;
     document.getElementById("sampleBox").hidden = !sampled;
     document.getElementById("Nrow").hidden = sampled;
+    document.getElementById("ns").value = opts.ns;
+    document.getElementById("fixed").checked = opts.fixed;
+    document.getElementById("nsRow").hidden = opts.fixed;
+    document.getElementById("fixedBox").hidden = !opts.fixed;
     document.getElementById("n1").value = opts.n1;
     document.getElementById("n0").value = opts.n0;
+    var sh = opts.fixed
+      ? "Fixed group sizes, as in a case-control study: PPV, NPV and precision use the prevalence above, so they do not depend on how many of each group you draw. The exact curves stay in the charts as dashed lines."
+      : "Each person has the disease with the chance set by the prevalence, so the split between the groups changes from draw to draw too. PPV, NPV and precision come straight from the sample's counts. The exact curves stay in the charts as dashed lines.";
+    var shEl = document.getElementById("sampleHint");
+    if (shEl.textContent !== sh) shEl.textContent = sh;
     document.getElementById("others").checked = opts.others;
     var ab = R.binormalAB(state), note = document.getElementById("abNote");
-    var txt = "Binormal form: a = " + ab.a.toFixed(2) + ", b = " + ab.b.toFixed(2) + ", AUC = Phi(a / sqrt(1 + b^2)).";
+    var txt = "Binormal form: a = " + ab.a.toFixed(2) + ", b = " + ab.b.toFixed(2) + ", AUROC = Phi(a / sqrt(1 + b^2)).";
     var unequal = Math.abs(ab.b - 1) > 1e-9;
     if (unequal) {
       // a + b z = z at z = a / (1 - b): the curve meets the diagonal once, at this false positive rate
@@ -174,15 +191,18 @@
   // On a phone the 720-wide drawing would shrink its text to about 6 px, so the scores chart switches to a
   // narrower, taller drawing there (same maths, larger type). The Chart object is changed in place because
   // the drag handler keeps a reference to it.
-  var distNarrow = false;
+  // Three drawings: wide (720 x 320), medium (560 x 300, beside the numbers on a laptop) and narrow
+  // (420 x 380, phones), so the type stays about 12 px or more on screen.
+  var distNarrow = false, distSize = "";
   function layoutDist() {
-    var narrow = dist.svg.parentNode.clientWidth < 560;
-    if (narrow === distNarrow && dist.svg.getAttribute("viewBox")) return false;
-    distNarrow = narrow;
-    var w = narrow ? 420 : 720, h = narrow ? 380 : 320;
+    var cw = dist.svg.parentNode.clientWidth;
+    var size = cw < 400 ? "narrow" : cw < 640 ? "medium" : "wide";
+    if (size === distSize) return false;
+    distSize = size; distNarrow = size === "narrow";
+    var w = { narrow: 420, medium: 560, wide: 720 }[size], h = { narrow: 380, medium: 300, wide: 320 }[size];
     dist.w = w; dist.h = h;
     dist.x0 = 14; dist.x1 = w - 14; dist.y0 = h - 38; dist.y1 = 30;
-    dist.fs = narrow ? 13 : 15;
+    dist.fs = distNarrow ? 13 : 15;
     dist.svg.setAttribute("viewBox", "0 0 " + w + " " + h);
     return true;
   }
@@ -282,14 +302,27 @@
 
   // The current sample and its empirical curve, redrawn only when an input they depend on changes.
   var sampleCache = null, sampleKey = "", empCache = null, empKey = "";
+  // One sample for a seed. w is the prevalence its precision uses: the sample's own share of people with
+  // the disease for a sample of ns people (so precision is the plain count ratio), the page's prevalence
+  // for fixed group sizes.
+  function drawSample(seed) {
+    var s = opts.fixed ? R.draw(state, opts.n1, opts.n0, seed) : R.drawCohort(state, opts.ns, seed);
+    s.w = opts.fixed ? state.prev : s.dis.length / (s.dis.length + s.non.length);
+    return s;
+  }
+  function sampleKeyNow() {
+    // a sample of ns people depends on the prevalence (the split); fixed sizes only through w
+    return [state.mu0, state.s0, state.mu1, state.s1, opts.fixed, opts.fixed ? opts.n1 + "/" + opts.n0 : opts.ns, opts.seed, opts.fixed ? "" : state.prev].join("|");
+  }
   function sample() {
-    var key = [state.mu0, state.s0, state.mu1, state.s1, opts.n1, opts.n0, opts.seed].join("|");
-    if (key !== sampleKey) { sampleCache = R.draw(state, opts.n1, opts.n0, opts.seed); sampleKey = key; }
+    var key = sampleKeyNow();
+    if (key !== sampleKey) { sampleCache = drawSample(opts.seed); sampleKey = key; }
+    if (opts.fixed) sampleCache.w = state.prev;
     return sampleCache;
   }
   function empirical() {
-    var s = sample(), key = sampleKey + "|" + state.prev;
-    if (key !== empKey) { empCache = R.empiricalCurve(s, state.prev); empKey = key; }
+    var s = sample(), key = sampleKey + "|" + s.w;
+    if (key !== empKey) { empCache = R.empiricalCurve(s, s.w); empKey = key; }
     return empCache;
   }
   // 20 more samples of the same size (seeds derived from the current one), for the spread of the curves.
@@ -301,7 +334,8 @@
       othersCache = [];
       for (var k = 1; k <= OTHERS; k++) {
         var seed = (opts.seed + Math.imul(k, 0x9E3779B9)) >>> 0;
-        othersCache.push(R.empiricalCurve(R.draw(state, opts.n1, opts.n0, seed), state.prev));
+        var o = drawSample(seed);
+        othersCache.push(R.empiricalCurve(o, o.w));
       }
       othersKey = key;
     }
@@ -310,12 +344,12 @@
   // Lowest and highest value of f over the current sample and the 20 others.
   function spread(f) {
     var vals = otherCurves().map(f).concat([f(empirical())]);
-    return Math.min.apply(null, vals).toFixed(3) + " to " + Math.max.apply(null, vals).toFixed(3);
+    return Math.min.apply(null, vals).toFixed(2) + " to " + Math.max.apply(null, vals).toFixed(2);
   }
 
   function sampleMetrics() {
-    var m = R.empiricalMetricsAt(sample(), state.prev, state.thr);
-    m.accuracy = state.prev * m.sens + (1 - state.prev) * m.spec;
+    var s = sample(), m = R.empiricalMetricsAt(s, s.w, state.thr);
+    m.accuracy = s.w * m.sens + (1 - s.w) * m.spec;
     m.lrPlus = m.fpr > 0 ? m.sens / m.fpr : null;
     m.lrMinus = m.spec > 0 ? (1 - m.sens) / m.spec : null;
     return m;
@@ -368,7 +402,7 @@
     if (sampled && opts.others) otherCurves().forEach(function (pts) { el("path", { d: linePath(c, pts, "fpr", "tpr"), class: "curve faint" }, c.svg); });
     if (sampled) el("path", { d: exact, class: "curve ghost" }, c.svg);
     el("path", { d: d, class: "curve" }, c.svg);
-    var label = sampled ? "AUC " + R.empiricalAuc(empirical()).toFixed(3) + " (exact " + aucv.toFixed(3) + ")" : "AUC " + aucv.toFixed(3);
+    var label = sampled ? "AUROC " + R.empiricalAuc(empirical()).toFixed(3) + " (exact " + aucv.toFixed(3) + ")" : "AUROC " + aucv.toFixed(3);
     c.text(c.x1 - 8, c.y0 - 10, label, { "text-anchor": "end", "font-size": 14, style: "fill:var(--ink);font-weight:600", class: "halo" });
     el("circle", { cx: c.X(m.fpr, 0, 1), cy: c.Y(m.sens, 0, 1), r: 7, class: "marker" }, c.svg);
   }
@@ -376,17 +410,18 @@
   function drawPR(m, ap) {
     var c = pr; c.clear();
     c.axesUnit("Recall (sensitivity)", "Precision (PPV)");
-    var y = c.Y(state.prev, 0, 1);
+    var base = opts.mode === "sample" ? sample().w : state.prev;  // precision of a no-skill test
+    var y = c.Y(base, 0, 1);
     el("line", { x1: c.x0, x2: c.x1, y1: y, y2: y, class: "base" }, c.svg);
-    c.text(c.x0 + 6, y - 5, "no skill = prevalence " + state.prev.toFixed(2), { "font-size": 11, class: "halo" });
+    c.text(c.x0 + 6, y - 5, "no skill = prevalence " + base.toFixed(2), { "font-size": 11, class: "halo" });
     var sampled = opts.mode === "sample";
     var exact = linePath(c, curves(), "tpr", "ppv");
     if (sampled && opts.others) otherCurves().forEach(function (pts) { el("path", { d: prSteps(c, pts), class: "curve faint" }, c.svg); });
     if (sampled) el("path", { d: exact, class: "curve ghost" }, c.svg);
     el("path", { d: sampled ? prSteps(c, empirical()) : exact, class: "curve" }, c.svg);
     var apText = ap === null ? null : sampled
-      ? "AP " + R.empiricalAp(empirical()).toFixed(3) + " (exact " + ap.toFixed(3) + ")"
-      : "AP " + ap.toFixed(3);
+      ? "AUPRC " + R.empiricalAp(empirical()).toFixed(3) + " (exact " + ap.toFixed(3) + ")"
+      : "AUPRC " + ap.toFixed(3);
     if (apText) c.text(c.x1 - 8, c.y0 - 10, apText, { "text-anchor": "end", "font-size": 14, style: "fill:var(--ink);font-weight:600", class: "halo" });
     if (m.ppv !== null) el("circle", { cx: c.X(m.sens, 0, 1), cy: c.Y(m.ppv, 0, 1), r: 7, class: "marker" }, c.svg);
     else c.text((c.x0 + c.x1) / 2, c.y1 + 40, "No positive results at this threshold: precision is undefined", { "text-anchor": "middle", style: "fill:var(--ink)" });
@@ -399,13 +434,13 @@
     var pts = sm ? empirical() : null;
     var v = function (key) { return f3(sm ? sm[key] : m[key]); };
     var items = [
-      ["Sensitivity", v("sens"), "diseased people who test positive", true, f3(m.sens)],
-      ["Specificity", v("spec"), "healthy people who test negative", true, f3(m.spec)],
-      ["PPV (precision)", v("ppv"), "positive results that are real", true, f3(m.ppv)],
-      ["NPV", v("npv"), "negative results that are real", true, f3(m.npv)],
-      ["AUC", f3(sm ? R.empiricalAuc(pts) : aucv), "area under the ROC curve", false, f3(aucv), R.empiricalAuc],
-      ["Average precision (AP)", f3(sm ? R.empiricalAp(pts) : ap), "area under the PR curve", false, f3(ap), R.empiricalAp],
-      ["Accuracy", v("accuracy"), "all results that are right", false, f3(m.accuracy)],
+      ["Sensitivity", v("sens"), "true positive rate", true, f3(m.sens)],
+      ["Specificity", v("spec"), "true negative rate", true, f3(m.spec)],
+      ["PPV (precision)", v("ppv"), "positives that are right", true, f3(m.ppv)],
+      ["NPV", v("npv"), "negatives that are right", true, f3(m.npv)],
+      ["AUROC", f3(sm ? R.empiricalAuc(pts) : aucv), "area under ROC curve", false, f3(aucv), R.empiricalAuc],
+      ["AUPRC", f3(sm ? R.empiricalAp(pts) : ap), sm ? "as average precision (AP)" : "area under PR curve", false, f3(ap), R.empiricalAp],
+      ["Accuracy", v("accuracy"), "results that are right", false, f3(m.accuracy)],
       ["LR+ / LR-", lr(sm || m), "likelihood ratios", false, lr(m)]
     ];
     var dl = document.getElementById("metricList");
@@ -415,13 +450,14 @@
       var dt = document.createElement("dt"); dt.textContent = it[0];
       var dd = document.createElement("dd"); dd.textContent = it[1];
       var note = document.createElement("small"); note.textContent = it[2];
-      dd.appendChild(note);
       if (opts.mode === "sample") {
-        var ex = document.createElement("span"); ex.className = "exact"; ex.textContent = "exact: " + it[4]; dd.appendChild(ex);
+        var ex = document.createElement("span"); ex.className = "exact"; ex.textContent = "exact " + it[4]; dd.appendChild(ex);
         if (opts.others && it[5]) {
           var sp = document.createElement("span"); sp.className = "exact spread"; sp.textContent = "21 samples: " + spread(it[5]); dd.appendChild(sp);
         }
       }
+      // in sample mode the exact value takes the note's line, except for AUPRC, whose note says it is AP
+      if (opts.mode !== "sample" || it[0] === "AUPRC") dd.appendChild(note);
       box.appendChild(dt); box.appendChild(dd); dl.appendChild(box);
     });
   }
@@ -429,7 +465,7 @@
   // Whole-people counts that add up exactly: the diseased and healthy groups are rounded once, then split.
   function counts(m, sm) {
     if (sm) {
-      var n1 = opts.n1, n0 = opts.n0;
+      var s = sample(), n1 = s.dis.length, n0 = s.non.length;
       return { N: n1 + n0, D: n1, H: n0, tp: sm.tpCount, fn: n1 - sm.tpCount, fp: sm.fpCount, tn: n0 - sm.fpCount };
     }
     var N = Math.round(opts.N), D = Math.round(state.prev * N), H = N - D;
@@ -440,8 +476,8 @@
   function drawSummary(m, sm) {
     var c = counts(m, sm), n = function (x) { return x.toLocaleString("en-US"); };
     if (sm) {
-      document.getElementById("summary").textContent = "In this sample, " + n(c.tp) + " of the " + n(c.D) +
-        " people with the disease test positive (sensitivity " + pct(sm.sens) + "), and " + n(c.fp) + " of the " + n(c.H) +
+      document.getElementById("summary").textContent = (opts.fixed ? "In this sample, " : "In this sample of " + n(c.N) + " people, " + n(c.D) + " have the disease. ") +
+        n(c.tp) + " of the " + n(c.D) + " people with the disease test positive (sensitivity " + pct(sm.sens) + "), and " + n(c.fp) + " of the " + n(c.H) +
         " without it test positive (specificity " + pct(sm.spec) + "). Draw again to see how much these move.";
       return;
     }
@@ -475,9 +511,9 @@
       var td = document.createElement("td"); td.textContent = v.toLocaleString("en-US"); tot.appendChild(td);
     });
     body.appendChild(tot);
-    document.getElementById("tblHint").textContent = sm
-      ? "Counts in the sample you drew. PPV, NPV and accuracy above use the prevalence instead, so they match these counts only when the two group sizes are in the ratio of the prevalence (as 50 and 200 are for 0.2)."
-      : "Expected counts, rounded to whole people.";
+    document.getElementById("tblHint").textContent = !sm ? "Expected counts, rounded to whole people."
+      : opts.fixed ? "Counts in the sample you drew. PPV, NPV and accuracy above use the prevalence instead, so they match these counts only when the two group sizes are in the ratio of the prevalence (as 50 and 200 are for 0.2)."
+      : "Counts in the sample you drew. PPV, NPV and accuracy above come from these counts.";
   }
 
   var pending = false, skip = null;
@@ -489,7 +525,7 @@
       pending = false;
       var m = R.metricsAt(state, state.thr);
       var aucv = R.auc(state);
-      var ap = R.averagePrecision(state, 801);
+      var ap = R.auprc(state);
       var sm = opts.mode === "sample" ? sampleMetrics() : null;
       syncControls(skip);
       drawDist(); drawROC(sm || m, aucv); drawPR(sm || m, ap);
@@ -561,6 +597,11 @@
   document.querySelectorAll("input[name=mode]").forEach(function (r) {
     r.addEventListener("change", function () { opts.mode = r.value; render(); });
   });
+  document.getElementById("ns").addEventListener("change", function (ev) {
+    var n = parseInt(ev.target.value, 10);
+    opts.ns = isFinite(n) ? clamp(n, NSMIN, NSMAX) : opts.ns; render();
+  });
+  document.getElementById("fixed").addEventListener("change", function (ev) { opts.fixed = ev.target.checked; render(); });
   ["n1", "n0"].forEach(function (k) {
     document.getElementById(k).addEventListener("change", function (ev) {
       var n = parseInt(ev.target.value, 10);

@@ -16,7 +16,16 @@ f.onload = async () => {
     await wait(300);
     check("starting sensitivity 0.933", metric("Sensitivity") === "0.933", metric("Sensitivity"));
     check("starting specificity 0.579", metric("Specificity") === "0.579", metric("Specificity"));
-    check("starting AUC 0.885", metric("AUC") === "0.885", metric("AUC"));
+    check("starting AUROC 0.885", metric("AUROC") === "0.885", metric("AUROC"));
+    check("starting AUPRC 0.703 (integral of precision over recall)", metric("AUPRC") === "0.703", metric("AUPRC"));
+    check("PR chart labelled AUPRC, ROC chart AUROC", [...d.querySelectorAll("#pr text")].some((t) => t.textContent === "AUPRC 0.703") && [...d.querySelectorAll("#roc text")].some((t) => t.textContent === "AUROC 0.885"), "");
+    // Layout and wording checks: numbers right of the scores chart, two per row; Confusion Matrix title
+    const box = (sel) => d.querySelector(sel).getBoundingClientRect();
+    check("numbers sit to the right of the scores chart", box(".metrics").left >= box("#dist").right && box(".metrics").top < box("#dist").bottom, JSON.stringify([box(".metrics").left, box("#dist").right]));
+    const cellsM = [...d.querySelectorAll("#metricList .m")], at = (i) => cellsM[i].getBoundingClientRect();
+    check("sensitivity and specificity share the first row, PPV and NPV the second", cellsM[0].querySelector("dt").textContent === "Sensitivity" && Math.abs(at(0).top - at(1).top) < 1 && at(2).top > at(0).bottom - 1 && Math.abs(at(2).left - at(0).left) < 1 && cellsM[3].querySelector("dt").textContent === "NPV", [0, 1, 2].map((i) => Math.round(at(i).top) + "/" + Math.round(at(i).left)).join(" "));
+    check("ROC and PR charts sit directly under the scores row", box("#roc").top > box("#dist").bottom && box("#roc").top - box(".top-row").bottom < 80, String(box("#roc").top - box(".top-row").bottom));
+    check("table title says Confusion Matrix", text("#tbl-h") === "What happens to a group of people (\u201cConfusion Matrix\u201d)", text("#tbl-h"));
 
     // type a threshold
     const n = d.getElementById("n-thr"); n.value = "11"; n.dispatchEvent(new w.Event("input", { bubbles: true })); await wait(500);
@@ -55,7 +64,8 @@ f.onload = async () => {
 
     // identical groups preset: AUC 0.500
     d.querySelector('[data-preset="same"]').click(); await wait(500);
-    check("identical groups: AUC 0.500", metric("AUC") === "0.500", metric("AUC"));
+    check("identical groups: AUROC 0.500", metric("AUROC") === "0.500", metric("AUROC"));
+    check("identical groups: AUPRC equals prevalence 0.100", metric("AUPRC") === "0.100", metric("AUPRC"));
     check("identical groups: PPV equals prevalence 0.100", metric("PPV (precision)") === "0.100", metric("PPV (precision)"));
 
     // far threshold: undefined values shown as n/a, no exception
@@ -74,25 +84,38 @@ f.onload = async () => {
     check("summary and table agree on test positives", d.getElementById("summary").textContent.includes(posTotal + " test positive"), posTotal + " | " + d.getElementById("summary").textContent.slice(0, 80));
     check("hash records the settings", w.location.hash.includes("thr=10.05"), w.location.hash);
 
-    // sample mode: seed 1, 50 and 200 people; the numbers come from the sample, the exact ones sit below
+    // sample mode (default since 5 Dec): a sample of 250 people, each with the disease at the prevalence 0.2
     check("exact mode by default", d.getElementById("modeExact").checked && d.getElementById("sampleBox").hidden, "");
     d.getElementById("modeSample").click(); await wait(500);
     const exactLine = (label) => [...d.querySelectorAll("#metricList .m")].find((m) => m.querySelector("dt").textContent === label).querySelector(".exact");
-    check("sample mode shows the sample box", !d.getElementById("sampleBox").hidden, "");
-    check("sample mode keeps the exact value beside the sample value", exactLine("Sensitivity") && exactLine("Sensitivity").textContent === "exact: 0.929", exactLine("Sensitivity") && exactLine("Sensitivity").textContent);
-    const sens = parseFloat(metric("Sensitivity"));
-    check("sample sensitivity is a count out of 50", Math.abs(sens * 50 - Math.round(sens * 50)) < 1e-6, String(sens));
-    const total = [...d.querySelectorAll("#counts tbody tr:last-child td")].map((x) => x.textContent.replace(/,/g, ""));
-    check("sample table totals are 50 / 200 / 250", total.join("/") === "50/200/250", total.join("/"));
+    check("sample mode shows the sample box with a sample size", !d.getElementById("sampleBox").hidden && !d.getElementById("nsRow").hidden && d.getElementById("fixedBox").hidden && d.getElementById("ns").value === "250", "");
+    check("sample mode keeps the exact value beside the sample value", exactLine("Sensitivity") && exactLine("Sensitivity").textContent === "exact 0.929", exactLine("Sensitivity") && exactLine("Sensitivity").textContent);
+    const tot = () => [...d.querySelectorAll("#counts tbody tr:last-child td")].map((x) => +x.textContent.replace(/,/g, ""));
+    const t1 = tot();
+    check("sample of 250: the groups add up to 250 and the split is not fixed at 50", t1[2] === 250 && t1[0] + t1[1] === 250 && t1[0] > 0 && t1[1] > 0, t1.join("/"));
+    const row1 = [...d.querySelectorAll("#counts tbody tr:first-child td")].map((x) => +x.textContent.replace(/,/g, ""));
+    check("sample of 250: PPV is the plain count ratio", metric("PPV (precision)") === (row1[0] / row1[2]).toFixed(3), metric("PPV (precision)") + " vs " + row1.join("/"));
+    check("sample sensitivity is the true positives over the disease group", metric("Sensitivity") === (row1[0] / t1[0]).toFixed(3), metric("Sensitivity") + " vs " + row1[0] + "/" + t1[0]);
+    check("sample summary and table agree", d.getElementById("summary").textContent.startsWith("In this sample of 250 people, " + t1[0] + " have the disease. " + row1[0] + " of the " + t1[0]), d.getElementById("summary").textContent.slice(0, 90));
+    check("hash records the sample size", /mode=s/.test(w.location.hash) && /ns=250/.test(w.location.hash) && !/n1=/.test(w.location.hash), w.location.hash);
+    const splits = new Set();
+    for (let i = 0; i < 5; i++) { d.getElementById("redraw").click(); await wait(300); splits.add(tot()[0]); }
+    check("new draws change the split between the groups", splits.size > 1, [...splits].join(","));
+    // option: set the number in each group by hand
+    d.getElementById("fixed").click(); await wait(500);
+    check("fixed sizes: the two group boxes appear", !d.getElementById("fixedBox").hidden && d.getElementById("nsRow").hidden, "");
+    check("fixed sizes: table totals are 50 / 200 / 250", tot().join("/") === "50/200/250", tot().join("/"));
+    check("fixed sizes: the hash records them", /fx=1/.test(w.location.hash) && /n1=50/.test(w.location.hash), w.location.hash);
     const tp = [...d.querySelectorAll("#counts tbody tr:first-child td")][0].textContent;
-    check("sample summary and table agree", d.getElementById("summary").textContent.startsWith("In this sample, " + tp + " of the 50"), tp + " | " + d.getElementById("summary").textContent.slice(0, 60));
+    check("fixed sizes: summary and table agree", d.getElementById("summary").textContent.startsWith("In this sample, " + tp + " of the 50"), tp + " | " + d.getElementById("summary").textContent.slice(0, 60));
+    w.__rocOpts.seed = 1; d.getElementById("n1").dispatchEvent(new w.Event("change", { bubbles: true })); await wait(500);
     check("ROC shows the exact curve as a dashed line", d.querySelectorAll("#roc .curve.ghost").length === 1 && d.querySelectorAll("#pr .curve.ghost").length === 1, "");
     check("scores chart shows two histograms", d.querySelectorAll("#dist .hist").length === 2, String(d.querySelectorAll("#dist .hist").length));
     check("hash records the sample", /mode=s/.test(w.location.hash) && /seed=1(&|$)/.test(w.location.hash) && /n1=50/.test(w.location.hash), w.location.hash);
     d.getElementById("others").click(); await wait(800);
     check("20 other samples drawn on both charts", d.querySelectorAll("#roc .curve.faint").length === 20 && d.querySelectorAll("#pr .curve.faint").length === 20, String(d.querySelectorAll("#roc .curve.faint").length));
     const spreadLine = [...d.querySelectorAll("#metricList .spread")].map((x) => x.textContent);
-    check("AUC and AP show their range over 21 samples", spreadLine.length === 2 && /^21 samples: 0\.\d{3} to 0\.\d{3}$/.test(spreadLine[0]), spreadLine.join(" | "));
+    check("AUROC and AUPRC show their range over 21 samples", spreadLine.length === 2 && /^21 samples: 0\.\d{2} to 0\.\d{2}$/.test(spreadLine[0]), spreadLine.join(" | "));
     check("hash records the overlay", /k=1/.test(w.location.hash), w.location.hash);
     d.getElementById("others").click(); await wait(500);
     // dragging on the sample ROC puts the dot on the sample curve, at the vertex nearest the pointer
@@ -103,12 +126,12 @@ f.onload = async () => {
     const dot = rocS.querySelector("circle.marker"), pathD = rocS.querySelector("path.curve:not(.ghost):not(.faint)").getAttribute("d");
     const onCurve = pathD.includes(parseFloat(dot.getAttribute("cx")).toFixed(1) + "," + parseFloat(dot.getAttribute("cy")).toFixed(1));
     check("sample drag: the dot sits on a vertex of the sample ROC", onCurve, dot.getAttribute("cx") + "," + dot.getAttribute("cy"));
-    const aucText = metric("AUC");
+    const aucText = metric("AUROC");
     d.getElementById("redraw").click(); await wait(500);
     check("a new draw changes the seed", !/seed=1(&|$)/.test(w.location.hash), w.location.hash);
     const n1 = d.getElementById("n1"); n1.value = "5000"; n1.dispatchEvent(new w.Event("change", { bubbles: true })); await wait(800);
     const n0 = d.getElementById("n0"); n0.value = "5000"; n0.dispatchEvent(new w.Event("change", { bubbles: true })); await wait(800);
-    check("large samples sit near the exact AUC 0.885", Math.abs(parseFloat(metric("AUC")) - 0.885) < 0.02, metric("AUC") + " (seed-1 small sample was " + aucText + ")");
+    check("large samples sit near the exact AUROC 0.885", Math.abs(parseFloat(metric("AUROC")) - 0.885) < 0.02, metric("AUROC") + " (seed-1 small sample was " + aucText + ")");
     d.getElementById("modeExact").click(); await wait(500);
     check("equal spreads: no warning", d.getElementById("abNote").className === "hint" && d.getElementById("abNote").textContent.startsWith("Binormal form: a = 1.70, b = 1.00"), d.getElementById("abNote").textContent);
     d.getElementById("linkSd").click(); await wait(300);

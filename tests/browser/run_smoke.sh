@@ -11,3 +11,6 @@ sleep 1
 OUT=$("$CHROME" --headless=new --disable-gpu --virtual-time-budget=15000 --dump-dom "http://127.0.0.1:$PORT/tests/browser/smoke.html" 2>/dev/null)
 echo "$OUT" | sed -n '/<pre id="out">/,/<\/pre>/p' | sed 's/<[^>]*>//g'
 echo "$OUT" | grep -q "SMOKE OK"
+OUT=$("$CHROME" --headless=new --disable-gpu --virtual-time-budget=20000 --dump-dom "http://127.0.0.1:$PORT/tests/browser/layout.html" 2>/dev/null)
+echo "$OUT" | sed -n '/<pre id="out">/,/<\/pre>/p' | sed 's/<[^>]*>//g'
+echo "$OUT" | grep -q "LAYOUT OK"
