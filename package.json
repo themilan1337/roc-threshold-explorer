@@ -1,0 +1,29 @@
+{
+  "name": "roc-threshold-explorer",
+  "version": "5.0.0",
+  "private": true,
+  "description": "A static page for exploring test thresholds, ROC and precision-recall curves.",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "css": "tailwindcss -i src/app.css -o site/style.css --minify",
+    "css:watch": "tailwindcss -i src/app.css -o site/style.css --watch",
+    "css:check": "tailwindcss -i src/app.css -o node_modules/.cache/style.check.css --minify && cmp node_modules/.cache/style.check.css site/style.css",
+    "fonts": "mkdir -p site/fonts && cp node_modules/@fontsource-variable/inter/files/inter-latin-opsz-normal.woff2 node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2 site/fonts/ && cp node_modules/@fontsource-variable/inter/LICENSE site/fonts/OFL-inter.txt && cp node_modules/@fontsource-variable/plus-jakarta-sans/LICENSE site/fonts/OFL-plus-jakarta-sans.txt",
+    "test:js": "node --test tests/js",
+    "contrast": "python3 tests/a11y/contrast.py",
+    "a11y": "bash tests/a11y/run_axe.sh",
+    "smoke": "bash tests/browser/run_smoke.sh",
+    "check": "npm run css:check && npm run test:js && npm run contrast && uv run pytest -q && uv run ruff check . && uv run ruff format --check ."
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "5.3.1",
+    "@fontsource-variable/plus-jakarta-sans": "5.3.1",
+    "@iconify-json/hugeicons": "1.2.36",
+    "@iconify/tailwind4": "1.2.3",
+    "@tailwindcss/cli": "4.3.5",
+    "axe-core": "4.14.1",
+    "puppeteer-core": "26.0.0",
+    "tailwindcss": "4.3.5"
+  }
+}
