@@ -1,2 +1,12 @@
+# Security headers for hosts that read this file (Cloudflare Pages and Workers assets, Netlify). GitHub Pages and plain
+# object storage ignore it: set the same headers in the host's own settings. The page also carries its policy in a
+# <meta> tag, which works everywhere except for frame-ancestors, so this file adds that and the rest.
+# HSTS (Strict-Transport-Security) belongs to the host; turn it on there.
 /*
-  X-Robots-Tag: noindex
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), microphone=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+  X-Frame-Options: DENY
