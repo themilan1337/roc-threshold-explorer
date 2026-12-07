@@ -27,9 +27,17 @@ f.onload = async () => {
     check("ROC and PR charts sit directly under the scores row", box("#roc").top > box("#dist").bottom && box("#roc").top - box(".top-row").bottom < 80, String(box("#roc").top - box(".top-row").bottom));
     check("table title says Confusion Matrix", text("#tbl-h") === "What happens to a group of people (\u201cConfusion Matrix\u201d)", text("#tbl-h"));
 
+    // accessibility fixes of 7 Dec (version 4)
+    check("confusion-matrix top-left header has text", d.querySelector("#counts thead th").textContent.trim() === "Test result", d.querySelector("#counts thead th").textContent);
+    check("ROC chart name carries the numbers", /AUROC 0\.885\. At threshold 10\.00: sensitivity 0\.933, 1 minus specificity 0\.421/.test(d.getElementById("roc").getAttribute("aria-label")), d.getElementById("roc").getAttribute("aria-label"));
+    check("PR chart name carries the numbers", /AUPRC 0\.703.*recall 0\.933, precision 0\.357/.test(d.getElementById("pr").getAttribute("aria-label")), d.getElementById("pr").getAttribute("aria-label"));
+    check("scores slider: short name, value text with sensitivity and specificity, hint as description", d.getElementById("dist").getAttribute("aria-label") === "Threshold" && d.getElementById("dist").getAttribute("aria-valuetext") === "threshold 10.00, sensitivity 0.933, specificity 0.579" && d.getElementById("dist").getAttribute("aria-describedby") === "distHint" && !!d.getElementById("distHint"), d.getElementById("dist").getAttribute("aria-valuetext"));
+    check("summary is not a live region; one hidden status line is", !d.getElementById("summary").hasAttribute("aria-live") && d.getElementById("live").getAttribute("role") === "status", "");
     // type a threshold
     const n = d.getElementById("n-thr"); n.value = "11"; n.dispatchEvent(new w.Event("input", { bubbles: true })); await wait(500);
     check("threshold 11 -> PPV 0.508", metric("PPV (precision)") === "0.508", metric("PPV (precision)"));
+    await wait(900);
+    check("status line speaks the new numbers once after typing", text("#live") === "Threshold 11.00: sensitivity 0.798, specificity 0.807, PPV 0.508, NPV 0.941.", text("#live"));
     check("slider follows number", d.querySelector("#controls input[type=range]").value === "11", d.querySelector("#controls input[type=range]").value);
 
     // drag on the distribution chart: pointer events at the right quarter of the plot

@@ -254,7 +254,7 @@
     el("path", { d: d + "L" + c.X(XMAX, XMIN, XMAX).toFixed(1) + "," + c.y0, class: cls }, c.svg);
   }
 
-  function drawDist() {
+  function drawDist(m) {
     var c = dist; c.clear();
     var p = state, wDis = opts.weighted ? p.prev : 1, wNon = opts.weighted ? 1 - p.prev : 1;
     var peak = Math.max(wDis / p.s1, wNon / p.s0) / Math.sqrt(2 * Math.PI);
@@ -290,7 +290,7 @@
     c.text(tx - 6, c.y1 + 18, "negative", { "text-anchor": "end", "font-size": distNarrow ? 12 : 14 });
     c.text(tx + 6, c.y1 + 18, "positive", { "text-anchor": "start", "font-size": distNarrow ? 12 : 14 });
     c.svg.setAttribute("aria-valuenow", p.thr.toFixed(2));
-    c.svg.setAttribute("aria-valuetext", "threshold " + p.thr.toFixed(2));
+    c.svg.setAttribute("aria-valuetext", "threshold " + p.thr.toFixed(2) + ", sensitivity " + f3(m.sens) + ", specificity " + f3(m.spec));
   }
 
   var curveCache = null, curveKey = "";
@@ -405,6 +405,9 @@
     var label = sampled ? "AUROC " + R.empiricalAuc(empirical()).toFixed(3) + " (exact " + aucv.toFixed(3) + ")" : "AUROC " + aucv.toFixed(3);
     c.text(c.x1 - 8, c.y0 - 10, label, { "text-anchor": "end", "font-size": 14, style: "fill:var(--ink);font-weight:600", class: "halo" });
     el("circle", { cx: c.X(m.fpr, 0, 1), cy: c.Y(m.sens, 0, 1), r: 7, class: "marker" }, c.svg);
+    // a screen reader gets the numbers a sighted reader reads off the chart
+    c.svg.setAttribute("aria-label", "ROC curve" + (sampled ? " of the random sample" : "") + ". " + label + ". At threshold " + state.thr.toFixed(2) +
+      ": sensitivity " + f3(m.sens) + ", 1 minus specificity " + f3(m.fpr) + ". The threshold can also be set with the number boxes and sliders.");
   }
 
   function drawPR(m, ap) {
@@ -425,6 +428,8 @@
     if (apText) c.text(c.x1 - 8, c.y0 - 10, apText, { "text-anchor": "end", "font-size": 14, style: "fill:var(--ink);font-weight:600", class: "halo" });
     if (m.ppv !== null) el("circle", { cx: c.X(m.sens, 0, 1), cy: c.Y(m.ppv, 0, 1), r: 7, class: "marker" }, c.svg);
     else c.text((c.x0 + c.x1) / 2, c.y1 + 40, "No positive results at this threshold: precision is undefined", { "text-anchor": "middle", style: "fill:var(--ink)" });
+    c.svg.setAttribute("aria-label", "Precision-recall curve" + (sampled ? " of the random sample" : "") + (apText ? ". " + apText : "") + ". No-skill line at " + base.toFixed(2) +
+      ". At threshold " + state.thr.toFixed(2) + ": recall " + f3(m.sens) + ", precision " + f3(m.ppv) + ". The threshold can also be set with the number boxes and sliders.");
   }
 
   // ---------- numbers ----------
@@ -516,6 +521,19 @@
       : "Counts in the sample you drew. PPV, NPV and accuracy above come from these counts.";
   }
 
+  // One short spoken update after the last change, never while the threshold slider is being moved by its
+  // arrow keys (that slider reads its own value, with sensitivity and specificity).
+  var liveTimer = 0, rendered = false;
+  function announce(m) {
+    if (!rendered) { rendered = true; return; }
+    clearTimeout(liveTimer);
+    liveTimer = setTimeout(function () {
+      var live = document.getElementById("live");
+      if (document.activeElement === dist.svg) return;
+      live.textContent = "Threshold " + state.thr.toFixed(2) + ": sensitivity " + f3(m.sens) + ", specificity " + f3(m.spec) + ", PPV " + f3(m.ppv) + ", NPV " + f3(m.npv) + ".";
+    }, 700);
+  }
+
   var pending = false, skip = null;
   function render(skipKey) {
     skip = skipKey || null;
@@ -528,9 +546,9 @@
       var ap = R.auprc(state);
       var sm = opts.mode === "sample" ? sampleMetrics() : null;
       syncControls(skip);
-      drawDist(); drawROC(sm || m, aucv); drawPR(sm || m, ap);
+      drawDist(sm || m); drawROC(sm || m, aucv); drawPR(sm || m, ap);
       drawMetrics(m, aucv, ap, sm); drawSummary(m, sm); drawTable(m, sm);
-      writeHash();
+      writeHash(); announce(sm || m);
     });
   }
 

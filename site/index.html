@@ -68,8 +68,8 @@
           <span><i class="sw fp"></i>No disease, test positive (false alarm)</span>
           <span><i class="sw tn"></i>No disease, test negative</span>
         </div>
-        <svg id="dist" viewBox="0 0 720 320" role="slider" tabindex="0" aria-label="Threshold: drag the line, or use the left and right arrow keys" aria-valuemin="0" aria-valuemax="20" aria-valuenow="10"></svg>
-        <p class="hint">Drag the line, click the chart, or use the arrow keys (Shift for bigger steps).</p>
+        <svg id="dist" viewBox="0 0 720 320" role="slider" tabindex="0" aria-label="Threshold" aria-describedby="distHint" aria-valuemin="0" aria-valuemax="20" aria-valuenow="10"></svg>
+        <p class="hint" id="distHint">Drag the line, click the chart, or use the arrow keys (Shift for bigger steps).</p>
       </section>
 
       <section class="metrics" aria-labelledby="m-h">
@@ -91,14 +91,15 @@
       </section>
     </div>
 
-    <p id="summary" class="summary" role="status" aria-live="polite"></p>
+    <p id="summary" class="summary"></p>
+    <p id="live" class="sr" role="status" aria-live="polite"></p>
 
     <section class="card" aria-labelledby="tbl-h">
       <h2 id="tbl-h">What happens to a group of people (&ldquo;Confusion Matrix&rdquo;)</h2>
       <p class="tbl-ctl" id="Nrow"><label for="N">Number of people</label> <input id="N" type="number" min="10" max="1000000" step="10" value="1000"></p>
       <table id="counts">
         <caption class="sr">Expected counts by true disease status and test result</caption>
-        <thead><tr><th scope="col"></th><th scope="col">Disease</th><th scope="col">No disease</th><th scope="col">Total</th></tr></thead>
+        <thead><tr><th scope="col"><span class="sr">Test result</span></th><th scope="col">Disease</th><th scope="col">No disease</th><th scope="col">Total</th></tr></thead>
         <tbody></tbody>
       </table>
       <p class="hint" id="tblHint">Expected counts, rounded to whole people.</p>
