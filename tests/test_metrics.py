@@ -105,16 +105,25 @@ def test_erfc_reference_values():
     assert math.isclose(norm_cdf(1.96), 0.9750021048517795, rel_tol=1e-12)
 
 
+def _close(a, b, rel=1e-12):
+    """Equal up to the last few bits: libm on macOS and Linux can differ in the final digit."""
+    if isinstance(a, dict):
+        return a.keys() == b.keys() and all(_close(a[k], b[k], rel) for k in a)
+    if isinstance(a, float) and isinstance(b, (int, float)):
+        return math.isclose(a, b, rel_tol=rel, abs_tol=0.0) or a == b
+    return a == b
+
+
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 def test_javascript_matches_python_golden_values():
     golden = ROOT / "tests" / "golden.json"
     data = json.loads(golden.read_text())
     for case in data:  # golden file is the Python side's own output: re-derive and compare
         p = Params(**case["p"])
-        assert metrics_at(p, p.thr) == case["metrics"]
-        assert auc(p) == case["auc"]
+        assert _close(metrics_at(p, p.thr), case["metrics"])
+        assert _close(auc(p), case["auc"])
     result = subprocess.run(
-        ["node", "--test", str(ROOT / "tests" / "js")],
+        ["node", "--test", *sorted(str(f) for f in (ROOT / "tests" / "js").glob("*.test.mjs"))],
         capture_output=True,
         check=False,
         text=True,
