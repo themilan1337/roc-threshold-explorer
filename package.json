@@ -10,7 +10,7 @@
     "css:watch": "tailwindcss -i src/app.css -o site/style.css --watch",
     "css:check": "tailwindcss -i src/app.css -o node_modules/.cache/style.check.css --minify && cmp node_modules/.cache/style.check.css site/style.css",
     "fonts": "mkdir -p site/fonts && cp node_modules/@fontsource-variable/inter/files/inter-latin-opsz-normal.woff2 node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2 site/fonts/ && cp node_modules/@fontsource-variable/inter/LICENSE site/fonts/OFL-inter.txt && cp node_modules/@fontsource-variable/plus-jakarta-sans/LICENSE site/fonts/OFL-plus-jakarta-sans.txt",
-    "test:js": "node --test tests/js",
+    "test:js": "node --test \"tests/js/*.test.mjs\"",
     "contrast": "python3 tests/a11y/contrast.py",
     "a11y": "bash tests/a11y/run_axe.sh",
     "smoke": "bash tests/browser/run_smoke.sh",
