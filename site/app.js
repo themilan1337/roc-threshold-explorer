@@ -126,6 +126,8 @@
     SPEC.forEach(function (s) {
       var i = inputs[s.k], v = state[s.k];
       i.rng.value = v;
+      // how far along the slider the value is; the stylesheet fills the track up to there (CSSOM, so no style attribute)
+      i.rng.style.setProperty("--p", clamp((v - s.min) / (s.max - s.min), 0, 1).toFixed(4));
       if (s.k !== skipKey) i.num.value = +v.toFixed(s.dec);
     });
     document.getElementById("linkSd").checked = opts.linkSd;
@@ -181,7 +183,8 @@
       self.text(self.X(v, 0, 1), self.y0 + 16, v.toFixed(2).replace(/0$/, ""), { "text-anchor": "middle" });
       self.text(self.x0 - 6, self.Y(v, 0, 1) + 4, v.toFixed(2).replace(/0$/, ""), { "text-anchor": "end" });
     });
-    el("rect", { x: this.x0, y: this.y1, width: this.x1 - this.x0, height: this.y0 - this.y1, fill: "none", class: "ax" }, this.svg);
+    el("line", { x1: this.x0, x2: this.x0, y1: this.y1, y2: this.y0, class: "ax" }, this.svg);
+    el("line", { x1: this.x0, x2: this.x1, y1: this.y0, y2: this.y0, class: "ax" }, this.svg);
     this.text((this.x0 + this.x1) / 2, this.h - 8, xl, { "text-anchor": "middle" });
     var yt = this.text(14, (this.y0 + this.y1) / 2, yl, { "text-anchor": "middle" });
     yt.setAttribute("transform", "rotate(-90 14 " + (this.y0 + this.y1) / 2 + ")");
@@ -270,10 +273,10 @@
     c.text((c.x0 + c.x1) / 2, c.h - 4, "Test score", { "text-anchor": "middle" });
 
     // negative side first (light), then positive side (strong), so the strong areas stay on top
-    el("path", { d: areaPath(c, non, ymax, XMIN, t), fill: "var(--non-soft)", stroke: "var(--non)", "stroke-width": 1.2 }, c.svg);
-    el("path", { d: areaPath(c, dis, ymax, XMIN, t), fill: "var(--dis-soft)", stroke: "var(--dis)", "stroke-width": 1.2 }, c.svg);
-    el("path", { d: areaPath(c, non, ymax, t, XMAX), fill: "var(--non-strong)", stroke: "var(--non)", "stroke-width": 1.2 }, c.svg);
-    el("path", { d: areaPath(c, dis, ymax, t, XMAX), fill: "var(--dis-strong)", stroke: "var(--dis)", "stroke-width": 1.2 }, c.svg);
+    el("path", { d: areaPath(c, non, ymax, XMIN, t), fill: "var(--non-soft)", stroke: "var(--non)", "stroke-width": 1.5 }, c.svg);
+    el("path", { d: areaPath(c, dis, ymax, XMIN, t), fill: "var(--dis-soft)", stroke: "var(--dis)", "stroke-width": 1.5 }, c.svg);
+    el("path", { d: areaPath(c, non, ymax, t, XMAX), fill: "var(--non-strong)", stroke: "var(--non)", "stroke-width": 1.5 }, c.svg);
+    el("path", { d: areaPath(c, dis, ymax, t, XMAX), fill: "var(--dis-strong)", stroke: "var(--dis)", "stroke-width": 1.5 }, c.svg);
 
     if (opts.mode === "sample") {
       var s = sample();
@@ -286,7 +289,7 @@
     el("circle", { cx: tx, cy: c.y1 - 6, r: 7, class: "marker" }, c.svg);
     var label = "threshold " + p.thr.toFixed(2);
     var right = tx > c.x1 - (distNarrow ? 130 : 150);
-    c.text(right ? tx - 12 : tx + 12, c.y1 - 1, label, { "text-anchor": right ? "end" : "start", "font-size": distNarrow ? 15 : 17, style: "fill:var(--ink);font-weight:600" });
+    c.text(right ? tx - 12 : tx + 12, c.y1 - 1, label, { "text-anchor": right ? "end" : "start", "font-size": distNarrow ? 15 : 17, class: "lbl" });
     c.text(tx - 6, c.y1 + 18, "negative", { "text-anchor": "end", "font-size": distNarrow ? 12 : 14 });
     c.text(tx + 6, c.y1 + 18, "positive", { "text-anchor": "start", "font-size": distNarrow ? 12 : 14 });
     c.svg.setAttribute("aria-valuenow", p.thr.toFixed(2));
@@ -391,19 +394,26 @@
     return d;
   }
 
+  // Dashed guides from the chosen point to both axes, so the dot reads off the numbers beside the chart.
+  function guides(c, x, y) {
+    el("line", { x1: x, x2: x, y1: y, y2: c.y0, class: "guide" }, c.svg);
+    el("line", { x1: c.x0, x2: x, y1: y, y2: y, class: "guide" }, c.svg);
+  }
+
   function drawROC(m, aucv) {
     var c = roc; c.clear();
     c.axesUnit("1 - specificity (false positive rate)", "Sensitivity (true positive rate)");
     var sampled = opts.mode === "sample";
     var exact = linePath(c, curves(), "fpr", "tpr");
     var d = sampled ? linePath(c, empirical(), "fpr", "tpr") : exact;
-    el("path", { d: d + "L" + c.x1 + "," + c.y0 + "L" + c.x0 + "," + c.y0 + "Z", fill: "var(--accent)", "fill-opacity": 0.08 }, c.svg);
+    el("path", { d: d + "L" + c.x1 + "," + c.y0 + "L" + c.x0 + "," + c.y0 + "Z", fill: "var(--ink)", "fill-opacity": 0.05 }, c.svg);
     el("line", { x1: c.x0, y1: c.y0, x2: c.x1, y2: c.y1, class: "base" }, c.svg);
     if (sampled && opts.others) otherCurves().forEach(function (pts) { el("path", { d: linePath(c, pts, "fpr", "tpr"), class: "curve faint" }, c.svg); });
     if (sampled) el("path", { d: exact, class: "curve ghost" }, c.svg);
     el("path", { d: d, class: "curve" }, c.svg);
     var label = sampled ? "AUROC " + R.empiricalAuc(empirical()).toFixed(3) + " (exact " + aucv.toFixed(3) + ")" : "AUROC " + aucv.toFixed(3);
-    c.text(c.x1 - 8, c.y0 - 10, label, { "text-anchor": "end", "font-size": 14, style: "fill:var(--ink);font-weight:600", class: "halo" });
+    c.text(c.x1 - 8, c.y0 - 10, label, { "text-anchor": "end", "font-size": 14, class: "halo lbl" });
+    guides(c, c.X(m.fpr, 0, 1), c.Y(m.sens, 0, 1));
     el("circle", { cx: c.X(m.fpr, 0, 1), cy: c.Y(m.sens, 0, 1), r: 7, class: "marker" }, c.svg);
     // a screen reader gets the numbers a sighted reader reads off the chart
     c.svg.setAttribute("aria-label", "ROC curve" + (sampled ? " of the random sample" : "") + ". " + label + ". At threshold " + state.thr.toFixed(2) +
@@ -425,9 +435,12 @@
     var apText = ap === null ? null : sampled
       ? "AUPRC " + R.empiricalAp(empirical()).toFixed(3) + " (exact " + ap.toFixed(3) + ")"
       : "AUPRC " + ap.toFixed(3);
-    if (apText) c.text(c.x1 - 8, c.y0 - 10, apText, { "text-anchor": "end", "font-size": 14, style: "fill:var(--ink);font-weight:600", class: "halo" });
-    if (m.ppv !== null) el("circle", { cx: c.X(m.sens, 0, 1), cy: c.Y(m.ppv, 0, 1), r: 7, class: "marker" }, c.svg);
-    else c.text((c.x0 + c.x1) / 2, c.y1 + 40, "No positive results at this threshold: precision is undefined", { "text-anchor": "middle", style: "fill:var(--ink)" });
+    if (apText) c.text(c.x1 - 8, c.y0 - 10, apText, { "text-anchor": "end", "font-size": 14, class: "halo lbl" });
+    if (m.ppv !== null) {
+      guides(c, c.X(m.sens, 0, 1), c.Y(m.ppv, 0, 1));
+      el("circle", { cx: c.X(m.sens, 0, 1), cy: c.Y(m.ppv, 0, 1), r: 7, class: "marker" }, c.svg);
+    }
+    else c.text((c.x0 + c.x1) / 2, c.y1 + 40, "No positive results at this threshold: precision is undefined", { "text-anchor": "middle", class: "lbl" });
     c.svg.setAttribute("aria-label", "Precision-recall curve" + (sampled ? " of the random sample" : "") + (apText ? ". " + apText : "") + ". No-skill line at " + base.toFixed(2) +
       ". At threshold " + state.thr.toFixed(2) + ": recall " + f3(m.sens) + ", precision " + f3(m.ppv) + ". The threshold can also be set with the number boxes and sliders.");
   }
@@ -449,7 +462,7 @@
       ["LR+ / LR-", lr(sm || m), "likelihood ratios", false, lr(m)]
     ];
     var dl = document.getElementById("metricList");
-    dl.innerHTML = "";
+    dl.replaceChildren();
     items.forEach(function (it) {
       var box = document.createElement("div"); box.className = "m" + (it[3] ? " key" : "");
       var dt = document.createElement("dt"); dt.textContent = it[0];
@@ -499,7 +512,7 @@
       ["Test positive", tp, fp, tp + fp, "tp", "fp"],
       ["Test negative", fn, tn, fn + tn, "", ""]
     ];
-    var body = document.querySelector("#counts tbody"); body.innerHTML = "";
+    var body = document.querySelector("#counts tbody"); body.replaceChildren();
     rows.forEach(function (row) {
       var tr = document.createElement("tr");
       var th = document.createElement("th"); th.scope = "row"; th.textContent = row[0]; tr.appendChild(th);
@@ -639,10 +652,19 @@
     } else done("Copy the address bar instead");
   });
 
+  // Theme: follows the system setting; the button overrides it for this visit only (nothing is stored).
+  var themeBtn = document.getElementById("themeToggle"), dark = window.matchMedia("(prefers-color-scheme: dark)");
+  function isDark() { var t = document.documentElement.dataset.theme; return t ? t === "dark" : dark.matches; }
+  function syncTheme() { themeBtn.setAttribute("aria-label", isDark() ? "Switch to light theme" : "Switch to dark theme"); }
+  themeBtn.addEventListener("click", function () { document.documentElement.dataset.theme = isDark() ? "light" : "dark"; syncTheme(); });
+  dark.addEventListener("change", syncTheme);
+  syncTheme();
+
   buildControls();
   readHash();
   window.addEventListener("resize", function () { if (layoutDist()) render(); });
   render();
-  window.__rocState = state; // for the browser smoke test
+  // Read-only test hooks: tests/browser/smoke.html looks at the state and options through these two names.
+  window.__rocState = state;
   window.__rocOpts = opts;
 })();

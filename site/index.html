@@ -2,20 +2,30 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
 <title>Threshold, ROC and PR explorer</title>
+<link rel="icon" href="data:,">
+<link rel="preload" href="fonts/inter-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<script src="metrics.js" defer></script>
+<script src="app.js" defer></script>
 </head>
 <body>
-<header class="top">
-  <div class="wrap">
+<header class="wrap page-head">
+  <div>
     <h1>Test threshold, ROC and precision-recall explorer</h1>
     <p class="lede">Two groups of patients get different test scores. Change the groups, how common the disease is, or drag the threshold, and every number and curve below updates together.</p>
   </div>
+  <button type="button" id="themeToggle" class="theme-toggle" aria-label="Switch to dark theme">
+    <span class="i-moon icon-[hugeicons--moon-02] size-5" aria-hidden="true"></span>
+    <span class="i-sun icon-[hugeicons--sun-03] size-5" aria-hidden="true"></span>
+  </button>
 </header>
 
-<main class="wrap layout">
+<main class="wrap">
+<div class="sheet">
   <section class="panel" aria-labelledby="inputs-h">
     <h2 id="inputs-h">Inputs</h2>
 
@@ -45,14 +55,14 @@
           <p class="tbl-ctl"><label for="n1">People with the disease</label> <input id="n1" type="number" min="1" max="5000" step="1" value="50"></p>
           <p class="tbl-ctl"><label for="n0">People without it</label> <input id="n0" type="number" min="1" max="5000" step="1" value="200"></p>
         </div>
-        <button type="button" id="redraw">Draw a new sample</button>
+        <button type="button" id="redraw"><span class="icon-[hugeicons--dice] size-[18px]" aria-hidden="true"></span>Draw a new sample</button>
         <label class="check"><input type="checkbox" id="others"> Also show 20 other samples of the same size</label>
         <p class="hint" id="sampleHint"></p>
       </div>
     </fieldset>
 
     <div class="actions">
-      <button type="button" id="copyLink">Copy link to these settings</button>
+      <button type="button" id="copyLink"><span class="icon-[hugeicons--link-01] size-[18px]" aria-hidden="true"></span>Copy link to these settings</button>
       <span id="copyNote" role="status"></span>
     </div>
     <p class="hint" id="modeHint">A score above the threshold counts as a positive test. In exact mode everything is calculated from the two normal distributions, so the numbers do not wobble.</p>
@@ -60,7 +70,7 @@
 
   <div class="main-col">
     <div class="top-row">
-      <section class="card" aria-labelledby="dist-h">
+      <section class="block" aria-labelledby="dist-h">
         <h2 id="dist-h">Scores in the two groups</h2>
         <div class="legend" aria-hidden="true">
           <span><i class="sw tp"></i>Disease, test positive</span>
@@ -79,12 +89,12 @@
     </div>
 
     <div class="two">
-      <section class="card" aria-labelledby="roc-h">
+      <section class="block" aria-labelledby="roc-h">
         <h2 id="roc-h">ROC curve</h2>
         <svg id="roc" viewBox="0 0 400 400" role="img" aria-label="ROC curve"></svg>
         <p class="hint">Sensitivity against 1 - specificity as the threshold moves. Drag the dot.</p>
       </section>
-      <section class="card" aria-labelledby="pr-h">
+      <section class="block" aria-labelledby="pr-h">
         <h2 id="pr-h">Precision-recall curve</h2>
         <svg id="pr" viewBox="0 0 400 400" role="img" aria-label="Precision-recall curve"></svg>
         <p class="hint">Precision (PPV) against recall (sensitivity). Drag the dot. The dashed line is a test with no skill.</p>
@@ -94,7 +104,7 @@
     <p id="summary" class="summary"></p>
     <p id="live" class="sr" role="status" aria-live="polite"></p>
 
-    <section class="card" aria-labelledby="tbl-h">
+    <section class="block" aria-labelledby="tbl-h">
       <h2 id="tbl-h">What happens to a group of people (&ldquo;Confusion Matrix&rdquo;)</h2>
       <p class="tbl-ctl" id="Nrow"><label for="N">Number of people</label> <input id="N" type="number" min="10" max="1000000" step="10" value="1000"></p>
       <table id="counts">
@@ -105,21 +115,23 @@
       <p class="hint" id="tblHint">Expected counts, rounded to whole people.</p>
     </section>
 
-    <section class="card notes" aria-labelledby="notes-h">
-      <h2 id="notes-h">Reading the numbers</h2>
-      <p><strong>Prevalence.</strong> Sensitivity and specificity belong to the test and stay the same at any prevalence. PPV and NPV also depend on how common the disease is: PPV = sens x prev / (sens x prev + (1 - spec) x (1 - prev)), so a rare disease turns many positive results into false alarms. Lower the prevalence and the whole precision-recall curve drops, while the ROC curve stays where it is.</p>
-      <p><strong>No-skill lines.</strong> When the two groups score the same, the ROC curve is the diagonal and the precision-recall curve is the flat line at the prevalence.</p>
-      <p><strong>AUROC and AUPRC.</strong> AUROC is the area under the ROC curve: the chance that a random person with the disease scores above a random person without it. AUPRC is the area under the precision-recall curve, the integral of precision over recall. For the exact curves the page computes that integral (Boyd, Eng and Page, 2013). For a random sample it reports average precision (AP), the usual estimate of the same area: the precision at each threshold times the rise in recall there, summed, as scikit-learn computes it. For one sample AP and the area under straight lines joining its points are not the same number, and the straight lines can overstate the area. Neither AUROC nor AUPRC is the better summary in general, including when the disease is rare (McDermott et al., NeurIPS 2024), so read both charts.</p>
-    </section>
   </div>
+</div>
 </main>
 
-<footer class="wrap foot">
-  <p>For teaching the trade-offs of a test threshold.</p>
-  <p>Definitions: PPV = sens x prev / (sens x prev + (1 - spec) x (1 - prev)); AUROC = P(a random disease score is above a random no-disease score) = Phi((mean1 - mean0) / sqrt(sd0^2 + sd1^2)); AUPRC = the integral of precision over recall. In sample mode AUROC is the share of (disease, no-disease) pairs in the sample ranked the right way, and AUPRC is estimated by average precision. The page runs entirely in your browser; nothing is sent anywhere.</p>
-</footer>
+<div class="wrap">
+<section class="notes" aria-labelledby="notes-h">
+  <h2 id="notes-h">Reading the numbers</h2>
+  <p><strong>Prevalence.</strong> Sensitivity and specificity belong to the test and stay the same at any prevalence. PPV and NPV also depend on how common the disease is: PPV = sens x prev / (sens x prev + (1 - spec) x (1 - prev)), so a rare disease turns many positive results into false alarms. Lower the prevalence and the whole precision-recall curve drops, while the ROC curve stays where it is.</p>
+  <p><strong>No-skill lines.</strong> When the two groups score the same, the ROC curve is the diagonal and the precision-recall curve is the flat line at the prevalence.</p>
+  <p><strong>AUROC and AUPRC.</strong> AUROC is the area under the ROC curve: the chance that a random person with the disease scores above a random person without it. AUPRC is the area under the precision-recall curve, the integral of precision over recall. For the exact curves the page computes that integral (Boyd, Eng and Page, 2013). For a random sample it reports average precision (AP), the usual estimate of the same area: the precision at each threshold times the rise in recall there, summed, as scikit-learn computes it. For one sample AP and the area under straight lines joining its points are not the same number, and the straight lines can overstate the area. Neither AUROC nor AUPRC is the better summary in general, including when the disease is rare (McDermott et al., NeurIPS 2024), so read both charts.</p>
+</section>
+</div>
 
-<script src="metrics.js"></script>
-<script src="app.js"></script>
+<footer class="foot"><div class="wrap">
+  <p>Version 5, 8 December 2026, for teaching the trade-offs of a test threshold.</p>
+  <p>Definitions: PPV = sens x prev / (sens x prev + (1 - spec) x (1 - prev)); AUROC = P(a random disease score is above a random no-disease score) = Phi((mean1 - mean0) / sqrt(sd0^2 + sd1^2)); AUPRC = the integral of precision over recall. In sample mode AUROC is the share of (disease, no-disease) pairs in the sample ranked the right way, and AUPRC is estimated by average precision. The page runs entirely in your browser; nothing is sent anywhere.</p>
+</div></footer>
+
 </body>
 </html>

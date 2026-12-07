@@ -33,6 +33,11 @@ const load = (src, w, h) => new Promise((res) => {
     const d = f.contentDocument;
     const tot = [...d.querySelectorAll("#counts tbody tr:last-child td")].map((x) => x.textContent).join("/");
     check("a link from before 5 Dec keeps its fixed 50 and 200", d.getElementById("fixed").checked && tot === "50/200/250", tot);
+    // hostile hash values must leave every setting inside its range and put nothing into the page
+    const h = await load("../../site/index.html#thr=NaN&prev=1e99&mu1=%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E&s1=-5&mu0=Infinity&n=9e99&ns=-5&n1=0&n0=999999&seed=-1&mode=%3Cscript%3E", 1200, 900); await wait(500);
+    const st = h.contentWindow.__rocState, op = h.contentWindow.__rocOpts, hd = h.contentDocument;
+    check("hostile hash: settings stay in range", st.thr === 10 && st.prev === 0.999 && st.s1 === 0.05 && st.mu1 === 12.25 && st.mu0 === 9.7 && op.N === 1000 && op.ns === 250 && op.n1 === 50 && op.n0 === 200 && op.mode === "exact", JSON.stringify([st, op]));
+    check("hostile hash: nothing from it reaches the markup", !hd.querySelector("img") && !hd.body.innerHTML.includes("onerror") && hd.querySelectorAll("script").length === 2, "");
   } catch (e) { check("no exception", false, String(e)); }
   document.getElementById("out").textContent = results.join("\n") + "\n" + (results.some((x) => x.startsWith("FAIL")) ? "LAYOUT FAILED" : "LAYOUT OK");
 })();
