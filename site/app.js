@@ -433,7 +433,9 @@
     var base = opts.mode === "sample" ? sample().w : state.prev;  // precision of a no-skill test
     var y = c.Y(base, 0, 1);
     el("line", { x1: c.x0, x2: c.x1, y1: y, y2: y, class: "base" }, c.svg);
-    c.text(c.x0 + 6, y - 5, "no skill = prevalence " + base.toFixed(2), { "font-size": 11, class: "halo" });
+    // when the guide of the chosen point runs just above the no-skill line, the words go above the guide
+    var gap = m.ppv === null ? -1 : y - c.Y(m.ppv, 0, 1);
+    c.text(c.x0 + 6, (gap > 0 && gap < 16 ? y - gap : y) - 5, "no skill = prevalence " + base.toFixed(2), { "font-size": 11, class: "halo" });
     var sampled = opts.mode === "sample";
     var exact = linePath(c, curves(), "tpr", "ppv");
     if (sampled && opts.others) otherCurves().forEach(function (pts) { el("path", { d: prSteps(c, pts), class: "curve faint" }, c.svg); });
@@ -442,7 +444,9 @@
     var apText = ap === null ? null : sampled
       ? "AUPRC " + R.empiricalAp(empirical()).toFixed(3) + " (exact " + ap.toFixed(3) + ")"
       : "AUPRC " + ap.toFixed(3);
-    if (apText) c.text(c.x1 - 8, c.y0 - 10, apText, { "text-anchor": "end", "font-size": 14, class: "halo lbl" });
+    // the label goes to the top right corner when the curve runs low there, so it never covers the curve or the dot
+    var mid = (sampled ? empirical() : curves()).reduce(function (b, q) { return q.ppv !== null && Math.abs(q.tpr - 0.7) < Math.abs(b.tpr - 0.7) ? q : b; });
+    if (apText) c.text(c.x1 - 8, mid.ppv < 0.5 ? c.y1 + 20 : c.y0 - 10, apText, { "text-anchor": "end", "font-size": 14, class: "halo lbl" });
     if (m.ppv !== null) {
       guides(c, c.X(m.sens, 0, 1), c.Y(m.ppv, 0, 1));
       el("circle", { cx: c.X(m.sens, 0, 1), cy: c.Y(m.ppv, 0, 1), r: 7, class: "marker" }, c.svg);

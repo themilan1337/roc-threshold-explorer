@@ -97,6 +97,14 @@ f.onload = async () => {
     for (const [key, name, want] of PRESETS) {
       const b = d.querySelector(`[data-preset="${key}"]`); b.click(); await wait(300);
       const got = ["Sensitivity", "Specificity", "PPV (precision)", "AUROC", "AUPRC"].map(metric).join(" ");
+      const lab = [...d.querySelectorAll("#pr text")].find((t) => t.textContent.startsWith("AUPRC")).getBBox(), curve = d.querySelector("#pr path.curve"), len = curve.getTotalLength();
+      const inside = (x, y, r) => x > lab.x - r && x < lab.x + lab.width + r && y > lab.y - r && y < lab.y + lab.height + r;
+      let hit = inside(+d.querySelector("#pr .marker").getAttribute("cx"), +d.querySelector("#pr .marker").getAttribute("cy"), 7);
+      for (let i = 0; i <= 400; i++) { const q = curve.getPointAtLength((len * i) / 400); hit = hit || inside(q.x, q.y, 0); }
+      const base = [...d.querySelectorAll("#pr text")].find((t) => t.textContent.startsWith("no skill")).getBBox();
+      const cut = [...d.querySelectorAll("#pr .guide")].some((g) => { const at = (a) => +g.getAttribute(a); return at("x1") < base.x + base.width && at("x2") > base.x && Math.min(at("y1"), at("y2")) < base.y + base.height && Math.max(at("y1"), at("y2")) > base.y; });
+      check("example " + name + ": no guide runs through the no-skill label", !cut, JSON.stringify([base.x, base.y, base.width, base.height]));
+      check("example " + name + ": the AUPRC label is clear of the curve and the dot", !hit, JSON.stringify([lab.x, lab.y]));
       check("example " + name, b.textContent.trim() === name && got === want && marked() === key, b.textContent.trim() + ": " + got + ", marked " + marked());
     }
     const type = async (id, v) => { const e = d.getElementById(id); e.value = v; e.dispatchEvent(new w.Event("input", { bubbles: true })); await wait(300); };
