@@ -47,6 +47,7 @@ f.onload = async () => {
     check("PR chart name carries the numbers", /AUPRC 0\.703.*recall 0\.933, precision 0\.357/.test(d.getElementById("pr").getAttribute("aria-label")), d.getElementById("pr").getAttribute("aria-label"));
     check("scores slider: short name, value text with sensitivity and specificity, hint as description", d.getElementById("dist").getAttribute("aria-label") === "Threshold" && d.getElementById("dist").getAttribute("aria-valuetext") === "threshold 10.00, sensitivity 0.933, specificity 0.579" && d.getElementById("dist").getAttribute("aria-describedby") === "distHint" && !!d.getElementById("distHint"), d.getElementById("dist").getAttribute("aria-valuetext"));
     check("summary is not a live region; one hidden status line is", !d.getElementById("summary").hasAttribute("aria-live") && d.getElementById("live").getAttribute("role") === "status", "");
+    check("summary sentence, exact words", text("#summary") === "Out of 1,000 people, 200 have the disease. 524 test positive, and 35.7% of those truly have it (PPV). 476 test negative, and 97.2% of those truly do not have it (NPV).", text("#summary"));
     // type a threshold
     const n = d.getElementById("n-thr"); n.value = "11"; n.dispatchEvent(new w.Event("input", { bubbles: true })); await wait(500);
     check("threshold 11 -> PPV 0.508", metric("PPV (precision)") === "0.508", metric("PPV (precision)"));
@@ -144,6 +145,7 @@ f.onload = async () => {
     check("sample sensitivity is the true positives over the disease group", metric("Sensitivity") === (row1[0] / t1[0]).toFixed(3), metric("Sensitivity") + " vs " + row1[0] + "/" + t1[0]);
     check("sample summary and table agree", d.getElementById("summary").textContent.startsWith("In this sample of 250 people, " + t1[0] + " have the disease. " + row1[0] + " of the " + t1[0]), d.getElementById("summary").textContent.slice(0, 90));
     check("hash records the sample size", /mode=s/.test(w.location.hash) && /ns=250/.test(w.location.hash) && !/n1=/.test(w.location.hash), w.location.hash);
+    check("sample summary: the count beside the specificity is the true negatives", text("#summary").includes("and " + (t1[1] - row1[1]) + " of the " + t1[1] + " without it test negative (specificity "), text("#summary"));
     const splits = new Set();
     for (let i = 0; i < 5; i++) { d.getElementById("redraw").click(); await wait(300); splits.add(tot()[0]); }
     check("new draws change the split between the groups", splits.size > 1, [...splits].join(","));

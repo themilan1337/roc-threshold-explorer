@@ -500,16 +500,19 @@
 
   function drawSummary(m, sm) {
     var c = counts(m, sm), n = function (x) { return x.toLocaleString("en-US"); };
+    var v = function (x, one, many) { return " " + (x === 1 ? one : many) + " "; };  // "1 has", "2 have"
     if (sm) {
-      document.getElementById("summary").textContent = (opts.fixed ? "In this sample, " : "In this sample of " + n(c.N) + " people, " + n(c.D) + " have the disease. ") +
-        n(c.tp) + " of the " + n(c.D) + " people with the disease test positive (sensitivity " + pct(sm.sens) + "), and " + n(c.fp) + " of the " + n(c.H) +
-        " without it test positive (specificity " + pct(sm.spec) + "). Draw again to see how much these move.";
+      document.getElementById("summary").textContent = (opts.fixed ? "In this sample, " : "In this sample of " + n(c.N) + " people, " + n(c.D) + v(c.D, "has", "have") + "the disease. ") +
+        n(c.tp) + " of the " + n(c.D) + " people with the disease" + v(c.tp, "tests", "test") + "positive (sensitivity " + pct(sm.sens) + "), and " + n(c.tn) + " of the " + n(c.H) +
+        " without it" + v(c.tn, "tests", "test") + "negative (specificity " + pct(sm.spec) + "). Draw again to see how much these move.";
       return;
     }
-    var s = "Out of " + n(c.N) + " people, " + n(c.D) + " have the disease. ";
-    s += n(c.tp + c.fp) + " test positive";
-    s += m.ppv === null ? "." : ", and " + pct(m.ppv) + " of those truly have it (PPV). ";
-    s += m.npv === null ? "" : n(c.fn + c.tn) + " test negative, and " + pct(m.npv) + " of those are truly healthy (NPV).";
+    var pos = c.tp + c.fp, neg = c.fn + c.tn;
+    var s = "Out of " + n(c.N) + " people, " + n(c.D) + v(c.D, "has", "have") + "the disease. ";
+    s += n(pos) + v(pos, "tests", "test") + "positive";
+    s += pos && m.ppv !== null ? ", and " + pct(m.ppv) + " of those truly have it (PPV). " : ". ";
+    s += n(neg) + v(neg, "tests", "test") + "negative";
+    s += neg && m.npv !== null ? ", and " + pct(m.npv) + " of those truly do not have it (NPV)." : ".";
     document.getElementById("summary").textContent = s;
   }
 
