@@ -27,6 +27,17 @@ f.onload = async () => {
     check("ROC and PR charts sit directly under the scores row", box("#roc").top > box("#dist").bottom && box("#roc").top - box(".top-row").bottom < 80, String(box("#roc").top - box(".top-row").bottom));
     check("table title says Confusion Matrix", text("#tbl-h") === "What happens to a group of people (\u201cConfusion Matrix\u201d)", text("#tbl-h"));
 
+    // the agreed texts, word for word; runs of spaces count as one space
+    const plain = (x) => x.textContent.replace(/\s+/g, " ").trim();
+    const same = (name, sel, want) => { const got = [...d.querySelectorAll(sel)].map(plain), i = want.findIndex((t, k) => t !== got[k]); check(name, got.length === want.length && i < 0, got.length + " found, first difference: " + got[i]); };
+    same("title, exact words", "h1", ["Understanding the Accuracy of Predictive Tests, Algorithms, and ML Models:"]);
+    check("the browser title is the title without its colon", d.title + ":" === plain(d.querySelector("h1")), d.title);
+    same("second title line, exact words", "hgroup p", ["How a predictor\u2019s discriminatory power and threshold values influence standard accuracy metrics"]);
+    same("introduction, exact words", ".intro p", [
+      "The test below generates continuous scores reflecting patients\u2019 likelihoods of having or not having a disease.",
+      "Change the disease and non-disease means to modify the predictor\u2019s discriminatory power. Change the prevalence to modify the prior probability of the disease. Change the threshold to modify the cut-off for predicting the presence or absence of the disease.",
+    ]);
+
     // accessibility fixes of 7 Dec (version 4)
     check("confusion-matrix top-left header has text", d.querySelector("#counts thead th").textContent.trim() === "Test result", d.querySelector("#counts thead th").textContent);
     check("ROC chart name carries the numbers", /AUROC 0\.885\. At threshold 10\.00: sensitivity 0\.933, 1 minus specificity 0\.421/.test(d.getElementById("roc").getAttribute("aria-label")), d.getElementById("roc").getAttribute("aria-label"));

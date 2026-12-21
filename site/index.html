@@ -5,7 +5,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Threshold, ROC and PR explorer</title>
+<title>Understanding the Accuracy of Predictive Tests, Algorithms, and ML Models</title>
+<meta name="description" content="Change a test&rsquo;s discriminatory power, threshold, and prevalence, and see sensitivity, specificity, PPV, NPV, and the ROC and precision-recall curves respond.">
 <link rel="icon" href="data:,">
 <link rel="preload" href="fonts/inter-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/plus-jakarta-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -15,14 +16,18 @@
 </head>
 <body>
 <header class="wrap page-head">
-  <div>
-    <h1>Test threshold, ROC and precision-recall explorer</h1>
-    <p class="lede">Two groups of patients get different test scores. Change the groups, how common the disease is, or drag the threshold, and every number and curve below updates together.</p>
-  </div>
+  <hgroup>
+    <h1>Understanding the Accuracy of Predictive Tests, Algorithms, and ML Models:</h1>
+    <p>How a predictor&rsquo;s discriminatory power and threshold values influence standard accuracy metrics</p>
+  </hgroup>
   <button type="button" id="themeToggle" class="theme-toggle" aria-label="Switch to dark theme">
     <span class="i-moon icon-[hugeicons--moon-02] size-5" aria-hidden="true"></span>
     <span class="i-sun icon-[hugeicons--sun-03] size-5" aria-hidden="true"></span>
   </button>
+  <div class="intro">
+    <p>The test below generates continuous scores reflecting patients&rsquo; likelihoods of having or not having a disease.</p>
+    <p>Change the disease and non-disease means to modify the predictor&rsquo;s discriminatory power. Change the prevalence to modify the prior probability of the disease. Change the threshold to modify the cut-off for predicting the presence or absence of the disease.</p>
+  </div>
 </header>
 
 <main class="wrap">

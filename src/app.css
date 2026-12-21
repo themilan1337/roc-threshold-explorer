@@ -100,12 +100,15 @@
 @layer components {
   /* ---------- page ---------- */
   .wrap { @apply mx-auto w-full max-w-[1320px] px-4 min-[1280px]:px-8; }
-  .page-head { @apply flex items-start justify-between gap-6 pt-8 pb-6; }
-  .page-head h1 { @apply m-0 text-[30px] leading-[1.1] min-[768px]:text-[36px]; }
-  .lede { @apply mt-3 mb-0 max-w-[62ch] text-[17px] leading-[1.55] text-ink-2 min-[768px]:text-[20px]; }
+  .page-head { @apply grid items-start gap-x-4 pt-6 pb-5; grid-template-columns: minmax(0, 1fr) auto; }
+  .page-head h1 { @apply m-0 text-[22px] leading-[1.2] text-balance min-[640px]:text-[30px] min-[1360px]:text-[32px]; }
+  .page-head hgroup p { @apply mt-1.5 mb-0 text-[16px] leading-[1.4] text-pretty min-[640px]:text-[20px]; }
+  .intro { @apply col-span-full mt-3 text-[16px] leading-[1.5] text-ink-2; }
+  .intro p { @apply m-0 max-w-[980px] text-pretty; }
+  .intro p + p { @apply mt-1.5; }
 
   .theme-toggle {
-    @apply inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-ink transition-colors duration-150;
+    @apply -mt-1 inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-ink transition-colors duration-150;
   }
   .theme-toggle:hover { background: var(--btn); }
 
