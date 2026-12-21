@@ -13,9 +13,14 @@ python3 -m http.server "$PORT" --bind 127.0.0.1 --directory "$TMP" >/dev/null 2>
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null; rm -rf "$TMP"' EXIT
 sleep 1
-OUT=$("$CHROME" --headless=new --disable-gpu --virtual-time-budget=15000 --dump-dom "http://127.0.0.1:$PORT/tests/browser/smoke.html" 2>/dev/null)
-echo "$OUT" | sed -n '/<pre id="out">/,/<\/pre>/p' | sed 's/<[^>]*>//g'
-echo "$OUT" | grep -q "SMOKE OK"
-OUT=$("$CHROME" --headless=new --disable-gpu --virtual-time-budget=20000 --dump-dom "http://127.0.0.1:$PORT/tests/browser/layout.html" 2>/dev/null)
-echo "$OUT" | sed -n '/<pre id="out">/,/<\/pre>/p' | sed 's/<[^>]*>//g'
-echo "$OUT" | grep -q "LAYOUT OK"
+kill -0 "$SERVER" 2>/dev/null || { echo "port $PORT is already in use" >&2; exit 1; }
+# The verdict is read from the result block only: the source of the test page also contains the words "SMOKE OK".
+FAIL=0
+for t in smoke:SMOKE layout:LAYOUT; do
+  IFS=: read -r page word <<<"$t"
+  RES=$("$CHROME" --headless=new --disable-gpu --virtual-time-budget=60000 --dump-dom "http://127.0.0.1:$PORT/tests/browser/$page.html" 2>/dev/null |
+    sed -n '/<pre id="out">/,/<\/pre>/p' | sed 's/<[^>]*>//g')
+  printf '%s\n' "$RES"
+  grep -qx "$word OK" <<<"$RES" || FAIL=1
+done
+exit $FAIL

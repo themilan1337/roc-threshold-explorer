@@ -13,6 +13,7 @@ python3 -m http.server "$PORT" --bind 127.0.0.1 --directory "$TMP" >/dev/null 2>
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null; rm -rf "$TMP"' EXIT
 sleep 1
+kill -0 "$SERVER" 2>/dev/null || { echo "port $PORT is already in use" >&2; exit 1; }
 for u in / /style.css /metrics.js /app.js /fonts/inter-latin-opsz-normal.woff2 /fonts/plus-jakarta-sans-latin-wght-normal.woff2; do
   code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/$SLUG$u")
   echo "$code /$SLUG$u"
