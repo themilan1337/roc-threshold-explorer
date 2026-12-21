@@ -1,6 +1,6 @@
 /* Source of site/style.css. Build with `npm run css` (Tailwind CSS v4, the output is committed).
    Design: white paper, one floating sheet, ink as the only interface colour, plum and moss only where they
-   mean "disease" and "no disease". Light tokens first, then the dark ones (system setting, or the toggle).
+   mean "disease" and "non-disease". Light tokens first, then the dark ones (system setting, or the toggle).
    tests/a11y/contrast.py reads the hex tokens of the three blocks marked LIGHT, DARK-SYSTEM and DARK-TOGGLE. */
 @import "tailwindcss" source(none);
 @source "../site/index.html";
@@ -47,8 +47,8 @@
   --ink: #171717; --ink-2: #525252; --ink-3: #6b6b6b; --track: #8a8a8a;
   --plum: #934a8b; --moss: #5f7d32; --grid: #ededed; --axis: #6b6b6b;
   --warn-bg: #f9f5ea; --warn-icon: #8a6400; --mark: #f6ecc3;
-  --dis-soft: rgb(147 74 139 / .16); --dis-strong: rgb(147 74 139 / .62);
-  --non-soft: rgb(95 125 50 / .18); --non-strong: rgb(95 125 50 / .62);
+  --dis-soft: rgb(147 74 139 / .26); --dis-strong: rgb(147 74 139 / .66);
+  --non-soft: rgb(95 125 50 / .28); --non-strong: rgb(95 125 50 / .66);
   --shadow-sheet: 0 1px 2px rgb(0 0 0 / .06), 0 14px 36px -10px rgb(0 0 0 / .14);
   --shadow-in: inset 0 1px 3px rgb(0 0 0 / .08);
   /* names the script writes into the charts */
@@ -64,8 +64,8 @@
     --ink: #f4f4f5; --ink-2: #a1a1aa; --ink-3: #8f8f99; --track: #6b6b75;
     --plum: #b26fa9; --moss: #86a054; --grid: #27272a; --axis: #8f8f99;
     --warn-bg: #24211a; --warn-icon: #d9ad4f; --mark: rgb(234 196 74 / .16);
-    --dis-soft: rgb(178 111 169 / .2); --dis-strong: rgb(178 111 169 / .62);
-    --non-soft: rgb(134 160 84 / .2); --non-strong: rgb(134 160 84 / .62);
+    --dis-soft: rgb(178 111 169 / .26); --dis-strong: rgb(178 111 169 / .66);
+    --non-soft: rgb(134 160 84 / .28); --non-strong: rgb(134 160 84 / .66);
     --shadow-sheet: 0 1px 2px rgb(0 0 0 / .4), 0 14px 36px -10px rgb(0 0 0 / .6);
     --shadow-in: inset 0 1px 3px rgb(0 0 0 / .5);
   }
@@ -78,8 +78,8 @@
   --ink: #f4f4f5; --ink-2: #a1a1aa; --ink-3: #8f8f99; --track: #6b6b75;
   --plum: #b26fa9; --moss: #86a054; --grid: #27272a; --axis: #8f8f99;
   --warn-bg: #24211a; --warn-icon: #d9ad4f; --mark: rgb(234 196 74 / .16);
-  --dis-soft: rgb(178 111 169 / .2); --dis-strong: rgb(178 111 169 / .62);
-  --non-soft: rgb(134 160 84 / .2); --non-strong: rgb(134 160 84 / .62);
+  --dis-soft: rgb(178 111 169 / .26); --dis-strong: rgb(178 111 169 / .66);
+  --non-soft: rgb(134 160 84 / .28); --non-strong: rgb(134 160 84 / .66);
   --shadow-sheet: 0 1px 2px rgb(0 0 0 / .4), 0 14px 36px -10px rgb(0 0 0 / .6);
   --shadow-in: inset 0 1px 3px rgb(0 0 0 / .5);
 }
@@ -120,11 +120,13 @@
   .panel {
     background: var(--tray); border-radius: 12px; box-shadow: var(--shadow-in); padding: 16px; min-width: 0;
   }
-  .panel h2 { @apply m-0 mb-4 text-[20px] leading-tight; }
+  .panel h2 { @apply m-0 mb-3 text-[18px] leading-tight; }
   .main-col { display: grid; gap: 28px; min-width: 0; container: main / inline-size; }
   .top-row { display: grid; gap: 24px; }
   .two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
-  .block h2, .metrics h2 { @apply m-0 mb-3 text-[20px] leading-tight; }
+  .block h2, .metrics h2 { @apply m-0 mb-3 text-[18px] leading-[1.25] text-balance; }
+  #dist-h { margin-bottom: 8px; }
+  @container main (min-width: 480px) { #dist-h .line-2 { display: block; } }
   @media (min-width: 640px) { .sheet { padding: 20px; border-radius: 18px; } }
   @media (min-width: 900px) {
     .sheet { grid-template-columns: 300px minmax(0, 1fr); align-items: start; }
@@ -190,7 +192,7 @@
   .mode legend { float: left; width: 100%; padding: 0; margin: 0 0 6px; font-size: 14px; font-weight: 600; }
   .mode legend + * { clear: both; }
   .mode .tbl-ctl { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 8px 0; }
-  .mode .tbl-ctl input { width: 6em; }
+  .mode .tbl-ctl input { flex: none; width: 5em; }
   .actions { display: flex; align-items: center; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
   #copyNote { font-size: 14px; color: var(--ink-2); }
   .hint { font-size: 14px; line-height: 1.5; color: var(--ink-2); margin: 10px 0 0; max-width: 60ch; }
@@ -206,12 +208,22 @@
   .tbl-ctl label { font-weight: 600; margin-right: 8px; }
 
   /* ---------- results ---------- */
-  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; color: var(--ink-2); margin-bottom: 8px; }
-  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
-  .sw.tp { background: var(--dis-strong); box-shadow: inset 0 0 0 1.5px var(--dis); }
-  .sw.fn { background: var(--dis-soft); box-shadow: inset 0 0 0 1.5px var(--dis); }
-  .sw.fp { background: var(--non-strong); box-shadow: inset 0 0 0 1.5px var(--non); }
-  .sw.tn { background: var(--non-soft); box-shadow: inset 0 0 0 1.5px var(--non); }
+  /* One key for the four outcomes: the chart areas, the legend swatches and the matrix cells all read these two
+     names, so they cannot drift apart. Hue = disease or not, strength = positive or negative test. */
+  .tp { --fill: var(--dis-strong); --line: var(--dis); }
+  .fn { --fill: var(--dis-soft); --line: var(--dis); }
+  .fp { --fill: var(--non-strong); --line: var(--non); }
+  .tn { --fill: var(--non-soft); --line: var(--non); }
+  .area { fill: var(--fill); stroke: var(--line); stroke-width: 1.5; }
+  .legend {
+    display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); gap: 2px 18px;
+    font-size: 13px; line-height: 1.5; color: var(--ink-2); margin-bottom: 8px;
+  }
+  .legend > span { display: flex; align-items: baseline; gap: 7px; }
+  .sw {
+    flex: none; width: 13px; height: 13px; border-radius: 3px; transform: translateY(2px);
+    background: var(--fill); border: 1.5px solid var(--line); print-color-adjust: exact;
+  }
 
   .metrics dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
   .metrics .m { margin: 0; padding: 8px 12px; min-width: 0; border-radius: 8px; background: var(--band); }
@@ -269,16 +281,15 @@
 
 /* Wide results column: the numbers sit right of the scores chart in two columns, and the charts are capped by
    the window height, so on a laptop the scores, ROC and precision-recall charts fit one screen together. */
-@container main (min-width: 800px) {
-  .top-row { grid-template-columns: minmax(0, 1fr) 330px; align-items: start; }
-  .top-row .legend { display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); gap: 2px 16px; font-size: 13px; }
-  #dist { max-width: max(340px, calc((100vh - 150px) * 0.42 * 1.866)); margin-inline: auto; }
-  .two svg { max-width: max(260px, calc((100vh - 150px) * 0.58)); margin-inline: auto; }
+@container main (min-width: 804px) {
+  .top-row { grid-template-columns: minmax(0, 1fr) 330px; column-gap: 20px; align-items: start; }  /* 804 - 20 - 330 holds the first line of the scores heading */
+  #dist { max-width: max(340px, calc((100vh - 166px) * 0.42 * 1.866)); margin-inline: auto; }
+  .two svg { max-width: max(260px, calc((100vh - 166px) * 0.58)); margin-inline: auto; }
 }
 @container main (min-width: 560px) {
   .two { grid-template-columns: 1fr 1fr; }
 }
-@container main (max-width: 799px) {
+@container main (max-width: 803px) {
   .metrics dl { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 }
 @media (max-width: 899px) and (min-width: 640px) {

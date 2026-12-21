@@ -16,10 +16,10 @@
   var SPEC = [
     { k: "thr", label: "Threshold", min: 0, max: 20, step: 0.05, lo: -50, hi: 100, dec: 2, group: "Decision" },
     { k: "prev", label: "Prevalence", min: 0.01, max: 0.99, step: 0.01, lo: 0.001, hi: 0.999, dec: 3, group: "How common" },
-    { k: "mu1", label: "Disease mean", min: 0, max: 20, step: 0.05, lo: 0, hi: 20, dec: 2, group: "The two groups", cls: "dis" },
+    { k: "mu1", label: "Disease mean", min: 0, max: 20, step: 0.05, lo: 0, hi: 20, dec: 2, group: "The two populations", cls: "dis" },
     { k: "s1", label: "Disease SD", min: 0.1, max: 8, step: 0.05, lo: 0.05, hi: 20, dec: 2, cls: "dis" },
-    { k: "mu0", label: "No-disease mean", min: 0, max: 20, step: 0.05, lo: 0, hi: 20, dec: 2, cls: "non" },
-    { k: "s0", label: "No-disease SD", min: 0.1, max: 8, step: 0.05, lo: 0.05, hi: 20, dec: 2, cls: "non" }
+    { k: "mu0", label: "Non-Disease mean", min: 0, max: 20, step: 0.05, lo: 0, hi: 20, dec: 2, cls: "non" },
+    { k: "s0", label: "Non-Disease SD", min: 0.1, max: 8, step: 0.05, lo: 0.05, hi: 20, dec: 2, cls: "non" }
   ];
 
   var state = Object.assign({}, DEFAULTS);
@@ -151,13 +151,13 @@
     document.getElementById("n1").value = opts.n1;
     document.getElementById("n0").value = opts.n0;
     var sh = opts.fixed
-      ? "Fixed group sizes, as in a case-control study: PPV, NPV and precision use the prevalence above, so they do not depend on how many of each group you draw. The exact curves stay in the charts as dashed lines."
-      : "Each person has the disease with the chance set by the prevalence, so the split between the groups changes from draw to draw too. PPV, NPV and precision come straight from the sample's counts. The exact curves stay in the charts as dashed lines.";
+      ? "Fixed numbers from each population, as in a case-control study: PPV, NPV and precision use the prevalence above, so they do not depend on how many people you draw from each. The exact curves stay in the charts as dashed lines."
+      : "Each person has the disease with the chance set by the prevalence, so the numbers of people with and without it change from draw to draw too. PPV, NPV and precision come straight from the sample’s counts. The exact curves stay in the charts as dashed lines.";
     var shEl = document.getElementById("sampleHint");
     if (shEl.textContent !== sh) shEl.textContent = sh;
     document.getElementById("others").checked = opts.others;
     var ab = R.binormalAB(state), note = document.getElementById("abNote");
-    var txt = "Binormal form: a = " + ab.a.toFixed(2) + ", b = " + ab.b.toFixed(2) + ", AUROC = Phi(a / sqrt(1 + b^2)).";
+    var txt = "Binormal form: a = " + ab.a.toFixed(2) + ", b = " + ab.b.toFixed(2) + ", AUROC = Phi(a / sqrt(1 + b²)).";
     var unequal = Math.abs(ab.b - 1) > 1e-9;
     if (unequal) {
       // a + b z = z at z = a / (1 - b): the curve meets the diagonal once, at this false positive rate
@@ -280,10 +280,10 @@
     c.text((c.x0 + c.x1) / 2, c.h - 4, "Test score", { "text-anchor": "middle" });
 
     // negative side first (light), then positive side (strong), so the strong areas stay on top
-    el("path", { d: areaPath(c, non, ymax, XMIN, t), fill: "var(--non-soft)", stroke: "var(--non)", "stroke-width": 1.5 }, c.svg);
-    el("path", { d: areaPath(c, dis, ymax, XMIN, t), fill: "var(--dis-soft)", stroke: "var(--dis)", "stroke-width": 1.5 }, c.svg);
-    el("path", { d: areaPath(c, non, ymax, t, XMAX), fill: "var(--non-strong)", stroke: "var(--non)", "stroke-width": 1.5 }, c.svg);
-    el("path", { d: areaPath(c, dis, ymax, t, XMAX), fill: "var(--dis-strong)", stroke: "var(--dis)", "stroke-width": 1.5 }, c.svg);
+    el("path", { d: areaPath(c, non, ymax, XMIN, t), class: "area tn" }, c.svg);
+    el("path", { d: areaPath(c, dis, ymax, XMIN, t), class: "area fn" }, c.svg);
+    el("path", { d: areaPath(c, non, ymax, t, XMAX), class: "area fp" }, c.svg);
+    el("path", { d: areaPath(c, dis, ymax, t, XMAX), class: "area tp" }, c.svg);
 
     if (opts.mode === "sample") {
       var s = sample();
@@ -409,7 +409,7 @@
 
   function drawROC(m, aucv) {
     var c = roc; c.clear();
-    c.axesUnit("1 - specificity (false positive rate)", "Sensitivity (true positive rate)");
+    c.axesUnit("1 − specificity (false positive rate)", "Sensitivity (true positive rate)");
     var sampled = opts.mode === "sample";
     var exact = linePath(c, curves(), "fpr", "tpr");
     var d = sampled ? linePath(c, empirical(), "fpr", "tpr") : exact;
@@ -466,7 +466,7 @@
       ["AUROC", f3(sm ? R.empiricalAuc(pts) : aucv), "area under ROC curve", false, f3(aucv), R.empiricalAuc],
       ["AUPRC", f3(sm ? R.empiricalAp(pts) : ap), sm ? "as average precision (AP)" : "area under PR curve", false, f3(ap), R.empiricalAp],
       ["Accuracy", v("accuracy"), "results that are right", false, f3(m.accuracy)],
-      ["LR+ / LR-", lr(sm || m), "likelihood ratios", false, lr(m)]
+      ["LR+ / LR−", lr(sm || m), "likelihood ratios", false, lr(m)]
     ];
     var dl = document.getElementById("metricList");
     dl.replaceChildren();
