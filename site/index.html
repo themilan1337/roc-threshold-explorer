@@ -111,11 +111,11 @@
     <p id="live" class="sr" role="status" aria-live="polite"></p>
 
     <section class="block" aria-labelledby="tbl-h">
-      <h2 id="tbl-h">What happens to a group of people (&ldquo;Confusion Matrix&rdquo;)</h2>
+      <h2 id="tbl-h">Results for a specific test population (&ldquo;Confusion Matrix&rdquo;)</h2>
       <p class="tbl-ctl" id="Nrow"><label for="N">Number of people</label> <input id="N" type="number" min="10" max="1000000" step="10" value="1000"></p>
       <table id="counts">
-        <caption class="sr">Expected counts by true disease status and test result</caption>
-        <thead><tr><th scope="col"><span class="sr">Test result</span></th><th scope="col">Disease</th><th scope="col">No disease</th><th scope="col">Total</th></tr></thead>
+        <caption class="sr">Number of people by true disease status (columns) and test result (rows)</caption>
+        <thead><tr><th scope="col"><span class="sr">Test result</span></th><th scope="col">Disease</th><th scope="col">Non-Disease</th><th scope="col">Total</th></tr></thead>
         <tbody></tbody>
       </table>
       <p class="hint" id="tblHint">Expected counts, rounded to whole people.</p>

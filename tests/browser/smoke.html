@@ -25,7 +25,7 @@ f.onload = async () => {
     const cellsM = [...d.querySelectorAll("#metricList .m")], at = (i) => cellsM[i].getBoundingClientRect();
     check("sensitivity and specificity share the first row, PPV and NPV the second", cellsM[0].querySelector("dt").textContent === "Sensitivity" && Math.abs(at(0).top - at(1).top) < 1 && at(2).top > at(0).bottom - 1 && Math.abs(at(2).left - at(0).left) < 1 && cellsM[3].querySelector("dt").textContent === "NPV", [0, 1, 2].map((i) => Math.round(at(i).top) + "/" + Math.round(at(i).left)).join(" "));
     check("ROC and PR charts sit directly under the scores row", box("#roc").top > box("#dist").bottom && box("#roc").top - box(".top-row").bottom < 80, String(box("#roc").top - box(".top-row").bottom));
-    check("table title says Confusion Matrix", text("#tbl-h") === "What happens to a group of people (\u201cConfusion Matrix\u201d)", text("#tbl-h"));
+    check("table title says Confusion Matrix", text("#tbl-h") === "Results for a specific test population (\u201cConfusion Matrix\u201d)", text("#tbl-h"));
 
     check("scores chart title, two lines", text("#dist-h") === "Distributions of Disease and Non-Disease Populations As Defined by the Predictive Tool\u2019s Output" && box("#dist-h").height < 50, text("#dist-h") + " " + box("#dist-h").height);
     check("legend words and order", [...d.querySelectorAll(".legend > span")].map((x) => x.textContent.replace(/\u00a0/g, " ")).join("|") === "Disease (true positive)|Disease (false negative)|Non-Disease (false positive)|Non-Disease (true negative)", text(".legend"));
@@ -113,6 +113,16 @@ f.onload = async () => {
     dist.dispatchEvent(new w.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })); await wait(500);
     check("arrow key nudges threshold by 0.05", d.getElementById("n-thr").value === "10.05", d.getElementById("n-thr").value);
 
+    // one colour system: each cell of the matrix, its legend swatch and its area of the chart share fill and outline
+    const css = (sel) => w.getComputedStyle(d.querySelector(sel)), KEYS = ["tp", "fn", "fp", "tn"];
+    check("cell, swatch and chart area share one fill and one outline", KEYS.every((k) => {
+      const cell = css("#counts td." + k), sw = css(".sw." + k), area = css("#dist .area." + k);
+      return cell.backgroundColor === sw.backgroundColor && sw.backgroundColor === area.fill && cell.borderTopColor === sw.borderTopColor && sw.borderTopColor === area.stroke;
+    }), "");
+    check("the four fills differ", new Set(KEYS.map((k) => css("#counts td." + k).backgroundColor)).size === 4, "");
+    const names = [...d.querySelectorAll("#counts td.cell")].map((x) => x.textContent.replace(/^[\d,]+ /, "")).join("|");
+    check("each cell names its outcome", names === "TP true positive|FP false positive|FN false negative|TN true negative", names);
+
     // table adds up
     const cells = [...d.querySelectorAll("#counts tbody tr:last-child td")].map((x) => x.textContent.replace(/,/g, ""));
     check("2x2 totals add to 1000", cells[2] === "1000", cells.join("/"));
@@ -129,7 +139,7 @@ f.onload = async () => {
     const tot = () => [...d.querySelectorAll("#counts tbody tr:last-child td")].map((x) => +x.textContent.replace(/,/g, ""));
     const t1 = tot();
     check("sample of 250: the groups add up to 250 and the split is not fixed at 50", t1[2] === 250 && t1[0] + t1[1] === 250 && t1[0] > 0 && t1[1] > 0, t1.join("/"));
-    const row1 = [...d.querySelectorAll("#counts tbody tr:first-child td")].map((x) => +x.textContent.replace(/,/g, ""));
+    const row1 = [...d.querySelectorAll("#counts tbody tr:first-child td")].map((x) => +(x.querySelector(".n") || x).textContent.replace(/,/g, ""));
     check("sample of 250: PPV is the plain count ratio", metric("PPV (precision)") === (row1[0] / row1[2]).toFixed(3), metric("PPV (precision)") + " vs " + row1.join("/"));
     check("sample sensitivity is the true positives over the disease group", metric("Sensitivity") === (row1[0] / t1[0]).toFixed(3), metric("Sensitivity") + " vs " + row1[0] + "/" + t1[0]);
     check("sample summary and table agree", d.getElementById("summary").textContent.startsWith("In this sample of 250 people, " + t1[0] + " have the disease. " + row1[0] + " of the " + t1[0]), d.getElementById("summary").textContent.slice(0, 90));
@@ -142,7 +152,7 @@ f.onload = async () => {
     check("fixed sizes: the two group boxes appear", !d.getElementById("fixedBox").hidden && d.getElementById("nsRow").hidden, "");
     check("fixed sizes: table totals are 50 / 200 / 250", tot().join("/") === "50/200/250", tot().join("/"));
     check("fixed sizes: the hash records them", /fx=1/.test(w.location.hash) && /n1=50/.test(w.location.hash), w.location.hash);
-    const tp = [...d.querySelectorAll("#counts tbody tr:first-child td")][0].textContent;
+    const tp = d.querySelector("#counts td.tp .n").textContent;
     check("fixed sizes: summary and table agree", d.getElementById("summary").textContent.startsWith("In this sample, " + tp + " of the 50"), tp + " | " + d.getElementById("summary").textContent.slice(0, 60));
     w.__rocOpts.seed = 1; d.getElementById("n1").dispatchEvent(new w.Event("change", { bubbles: true })); await wait(500);
     check("ROC shows the exact curve as a dashed line", d.querySelectorAll("#roc .curve.ghost").length === 1 && d.querySelectorAll("#pr .curve.ghost").length === 1, "");

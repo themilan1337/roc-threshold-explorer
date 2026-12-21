@@ -56,7 +56,7 @@
   --dis: var(--plum); --non: var(--moss); --thr: var(--ink); --ctl: var(--ink-3);
 }
 /* DARK-SYSTEM */
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
     --paper: #09090b; --sheet: #18181b; --tray: #111113; --band: #1f1f23; --field: #1f1f23;
@@ -70,6 +70,7 @@
     --shadow-in: inset 0 1px 3px rgb(0 0 0 / .5);
   }
 }
+@media screen {
 /* DARK-TOGGLE */
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -82,6 +83,7 @@
   --non-soft: rgb(134 160 84 / .28); --non-strong: rgb(134 160 84 / .66);
   --shadow-sheet: 0 1px 2px rgb(0 0 0 / .4), 0 14px 36px -10px rgb(0 0 0 / .6);
   --shadow-in: inset 0 1px 3px rgb(0 0 0 / .5);
+}
 }
 
 @layer base {
@@ -256,15 +258,21 @@
     font-size: 17px; line-height: 1.6; font-weight: 550; max-width: 75ch;
   }
 
-  table { border-collapse: collapse; width: 100%; max-width: 520px; font-variant-numeric: tabular-nums lining-nums; }
-  th, td { padding: 8px 12px; text-align: right; border: 0; }
-  thead th { font-size: 14px; font-weight: 600; color: var(--ink-2); }
-  th[scope="row"], thead th:first-child { text-align: left; }
-  tbody th { font-weight: 700; }
-  tbody tr:nth-child(odd) { background: var(--band); }
-  tbody tr:last-child th, tbody tr:last-child td { font-weight: 600; }
-  td.tp { background: var(--dis-soft); }
-  td.fp { background: var(--non-soft); }
+  /* The confusion matrix. Each of the four cells is a large legend swatch: same fill, same outline, on the sheet. */
+  #counts {
+    border-collapse: separate; border-spacing: 4px; width: calc(100% + 8px); max-width: 588px; margin: 0 -4px;
+  }
+  #counts th, #counts td { padding: 8px 12px; text-align: right; vertical-align: baseline; }
+  #counts thead th { padding: 4px 13.5px 4px 0; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+  #counts th[scope="row"] { padding-left: 0; text-align: left; white-space: nowrap; font-size: 15px; font-weight: 650; }
+  /* tabular figures on the cells only: on the header they widen the hyphen in "Non-Disease" */
+  #counts td { border: 1.5px solid transparent; border-radius: 8px; font-weight: 600; font-variant-numeric: tabular-nums lining-nums; }
+  #counts td.cell { width: 32%; background: var(--fill); border-color: var(--line); print-color-adjust: exact; }
+  #counts td:not(.cell) { background: var(--band); }
+  #counts .n { display: block; font-size: 24px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; }
+  #counts .what { display: block; font-size: 13px; line-height: 1.35; font-weight: 500; }
+  #counts .what b { font-weight: 700; margin-right: 3px; }
+  #counts tr.sum th, #counts tr.sum td { padding-block: 6px; }
 
   .sr { @apply absolute m-[-1px] size-px overflow-hidden whitespace-nowrap border-0 p-0; clip-path: inset(50%); }
 
@@ -297,6 +305,14 @@
   #controls .group-h { grid-column: 1 / -1; }
 }
 @media (max-width: 639px) {
+  #counts th, #counts td { padding: 6px; }
+  #counts thead th { padding-right: 7.5px; font-size: 13px; }
+  #counts th[scope="row"] { width: 1%; padding-left: 0; white-space: normal; font-size: 14px; }
+  #counts td.cell { width: 36%; }
+  #counts .n { font-size: 20px; }
+  #counts.long td { font-size: 13px; }
+  #counts.long .n { font-size: 15px; }
+  #counts .what b { display: block; margin: 0; }
   input[type="number"] { min-height: 44px; }
   .check { min-height: 44px; }
   .presets button, .actions button, #redraw { min-height: 44px; }
@@ -317,7 +333,16 @@
   :root:not([data-theme="light"]) .theme-toggle .i-moon { display: none; }
 }
 
+/* Without colour (a grey handout, forced colours, or a reader who asks for more contrast) the line style takes over
+   from the hue: solid = disease, dashed = non-disease, in the chart, the legend and the matrix alike. */
+@media print, (forced-colors: active), (prefers-contrast: more) {
+  .area.fp, .area.tn, .hist.non { stroke-dasharray: 5 3; }
+  .sw.fp, .sw.tn, #counts td.fp, #counts td.tn { border-style: dashed; }
+}
 @media (forced-colors: active) {
+  .sw, .ctl label::before { forced-color-adjust: none; }
+  input[type="number"] { border: 1px solid; }
+  input[type="range"] { forced-color-adjust: none; --ink: CanvasText; --track: GrayText; --tray: Canvas; }
   .curve, .thr-line, .guide, .base { stroke: CanvasText; }
   .marker { fill: CanvasText; stroke: Canvas; }
   svg text { fill: CanvasText; }

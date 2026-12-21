@@ -487,7 +487,7 @@
     });
   }
 
-  // Whole-people counts that add up exactly: the diseased and healthy groups are rounded once, then split.
+  // Whole-people counts that add up exactly: the disease and non-disease totals are rounded once, then split.
   function counts(m, sm) {
     if (sm) {
       var s = sample(), n1 = s.dis.length, n0 = s.non.length;
@@ -513,31 +513,33 @@
     document.getElementById("summary").textContent = s;
   }
 
+  var OUTCOME = { tp: "true positive", fp: "false positive", fn: "false negative", tn: "true negative" };
   function drawTable(m, sm) {
-    var c = counts(m, sm), tp = c.tp, fp = c.fp, fn = c.fn, tn = c.tn;
-    var rows = [
-      ["Test positive", tp, fp, tp + fp, "tp", "fp"],
-      ["Test negative", fn, tn, fn + tn, "", ""]
-    ];
-    var body = document.querySelector("#counts tbody"); body.replaceChildren();
-    rows.forEach(function (row) {
-      var tr = document.createElement("tr");
-      var th = document.createElement("th"); th.scope = "row"; th.textContent = row[0]; tr.appendChild(th);
-      [1, 2, 3].forEach(function (i) {
-        var td = document.createElement("td"); td.textContent = row[i].toLocaleString("en-US");
-        if (i === 1 && row[4]) td.className = row[4]; if (i === 2 && row[5]) td.className = row[5];
-        tr.appendChild(td);
+    var c = counts(m, sm), body = document.querySelector("#counts tbody");
+    function add(parent, tag, cls, text) {
+      var n = document.createElement(tag);
+      if (cls) n.className = cls;
+      n.textContent = text; parent.appendChild(n);
+      return n;
+    }
+    body.replaceChildren();
+    body.parentNode.className = c.N >= 1e4 ? "long" : "";  // five digits and more need smaller type on a phone
+    // a key of OUTCOME is one of the four coloured cells, a number is a total
+    [["Test positive", "tp", "fp", c.tp + c.fp], ["Test negative", "fn", "tn", c.fn + c.tn], ["Total", c.D, c.H, c.N]].forEach(function (row, r) {
+      var tr = add(body, "tr", r === 2 ? "sum" : "", "");
+      add(tr, "th", "", row[0]).scope = "row";
+      row.slice(1).forEach(function (v) {
+        if (!(v in OUTCOME)) { add(tr, "td", "", v.toLocaleString("en-US")); return; }
+        var td = add(tr, "td", "cell " + v, "");
+        add(td, "span", "n", c[v].toLocaleString("en-US"));
+        td.append(" ");  // the spaces keep the words apart in a screen reader and in copied text
+        var what = add(td, "span", "what", "");
+        add(what, "b", "", v.toUpperCase());
+        what.append(" " + OUTCOME[v]);
       });
-      body.appendChild(tr);
     });
-    var tot = document.createElement("tr");
-    var th2 = document.createElement("th"); th2.scope = "row"; th2.textContent = "Total"; tot.appendChild(th2);
-    [c.D, c.H, c.N].forEach(function (v) {
-      var td = document.createElement("td"); td.textContent = v.toLocaleString("en-US"); tot.appendChild(td);
-    });
-    body.appendChild(tot);
     document.getElementById("tblHint").textContent = !sm ? "Expected counts, rounded to whole people."
-      : opts.fixed ? "Counts in the sample you drew. PPV, NPV and accuracy above use the prevalence instead, so they match these counts only when the two group sizes are in the ratio of the prevalence (as 50 and 200 are for 0.2)."
+      : opts.fixed ? "Counts in the sample you drew. PPV, NPV and accuracy above use the prevalence instead, so they match these counts only when the share of people with the disease equals the prevalence (50 of 250 is 0.2)."
       : "Counts in the sample you drew. PPV, NPV and accuracy above come from these counts.";
   }
 

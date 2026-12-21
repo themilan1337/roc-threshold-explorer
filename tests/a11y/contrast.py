@@ -34,26 +34,40 @@ def ratio(a: str, b: str) -> float:
     return (max(x, y) + 0.05) / (min(x, y) + 0.05)
 
 
+def fills(block: str) -> dict[str, tuple[str, float]]:
+    """--name: rgb(r g b / a) tokens as (hex, alpha)."""
+    found = re.findall(r"--([a-z0-9-]+):\s*rgb\((\d+) (\d+) (\d+) / ([.\d]+)\)", block)
+    return {n: (f"#{int(r):02x}{int(g):02x}{int(b):02x}", float(a)) for n, r, g, b, a in found}
+
+
+def blend(over: str, alpha: float, under: str) -> str:
+    """The solid colour seen when `over` is painted with this alpha on `under`."""
+    o, u = ([int(h[i : i + 2], 16) for i in (1, 3, 5)] for h in (over, under))
+    return "#" + "".join(f"{round(x * alpha + y * (1 - alpha)):02x}" for x, y in zip(o, u))
+
+
+def seen(t: dict[str, str], block: str) -> dict[str, str]:
+    """The tokens plus every translucent colour as it is seen on the sheet (the highlight, the four outcome fills)."""
+    f = fills(block)
+    for name, base in (("dis", "plum"), ("non", "moss")):
+        for strength in ("strong", "soft"):
+            assert f[f"{name}-{strength}"][0] == t[base], f"--{name}-{strength} is not {base}"
+    return {**t, **{n: blend(c, a, t["sheet"]) for n, (c, a) in f.items()}}
+
+
 def schemes() -> dict[str, dict[str, str]]:
     css = CSS.read_text()
-    light = tokens(block_after(css, "/* LIGHT */"))
-    # the system-dark block and the toggle block must carry the same tokens
-    dark = tokens(block_after(css, "/* DARK-TOGGLE */"))
-    system = tokens(
-        block_after(css, "/* DARK-SYSTEM */\n@media (prefers-color-scheme: dark) {\n  :root:not")
+    light = block_after(css, "/* LIGHT */")
+    dark = block_after(css, "/* DARK-TOGGLE */")
+    system = block_after(
+        css, "/* DARK-SYSTEM */\n@media screen and (prefers-color-scheme: dark) {\n  :root:not"
     )
-    assert dark == system, "the two dark blocks differ"
-    dark = {**light, **dark}
-    # the dark highlight is a translucent colour: blend it over the sheet
-    m = re.search(
-        r"--mark:\s*rgb\((\d+) (\d+) (\d+) / ([.\d]+)\)", block_after(css, "/* DARK-TOGGLE */")
-    )
-    if m:
-        a = float(m.group(4))
-        under = [int(dark["sheet"][i : i + 2], 16) for i in (1, 3, 5)]
-        mix = [round(int(m.group(k + 1)) * a + under[k] * (1 - a)) for k in range(3)]
-        dark["mark"] = "#" + "".join(f"{v:02x}" for v in mix)
-    return {"light": light, "dark": dark}
+    # the system-dark block and the toggle block must carry the same tokens, translucent ones too
+    assert (tokens(dark), fills(dark)) == (tokens(system), fills(system)), "the dark blocks differ"
+    return {
+        "light": seen(tokens(light), light),
+        "dark": seen({**tokens(light), **tokens(dark)}, dark),
+    }
 
 
 TEXT = [
@@ -72,6 +86,11 @@ TEXT = [
     ("ink-3", "sheet"),
     ("ink-3", "tray"),
     ("ink-3", "band"),
+    # the number and the words in the four cells of the confusion matrix: TP, FN, FP, TN
+    ("ink", "dis-strong"),
+    ("ink", "dis-soft"),
+    ("ink", "non-strong"),
+    ("ink", "non-soft"),
 ]
 NONTEXT = [
     ("ink-3", "field"),  # the underline of a number box
@@ -99,7 +118,7 @@ def main() -> int:
                 ok = r >= need
                 bad += not ok
                 print(
-                    f"{name:5} {kind:8} {fg:9} on {bg:7} {r:5.2f}  need {need}  {'ok' if ok else 'FAIL'}"
+                    f"{name:5} {kind:8} {fg:9} on {bg:10} {r:5.2f}  need {need}  {'ok' if ok else 'FAIL'}"
                 )
     print("CONTRAST FAILED" if bad else "CONTRAST OK")
     return 1 if bad else 0
