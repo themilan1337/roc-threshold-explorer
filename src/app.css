@@ -123,7 +123,7 @@
     background: var(--tray); border-radius: 12px; box-shadow: var(--shadow-in); padding: 16px; min-width: 0;
   }
   .panel h2 { @apply m-0 mb-3 text-[18px] leading-tight; }
-  .main-col { display: grid; gap: 28px; min-width: 0; container: main / inline-size; }
+  .main-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; min-width: 0; container: main / inline-size; }
   .top-row { display: grid; gap: 24px; }
   .two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .block h2, .metrics h2 { @apply m-0 mb-3 text-[18px] leading-[1.25] text-balance; }
@@ -310,6 +310,7 @@
   #controls .group-h { grid-column: 1 / -1; }
 }
 @media (max-width: 639px) {
+  .metrics dl { grid-template-columns: 1fr 1fr; }
   #counts th, #counts td { padding: 6px; }
   #counts thead th { padding-right: 7.5px; font-size: 13px; }
   #counts th[scope="row"] { width: 1%; padding-left: 0; white-space: normal; font-size: 14px; }
@@ -327,6 +328,12 @@
   input[type="range"]::-webkit-slider-thumb { margin-top: 12px; width: 24px; height: 24px; }
   input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; }
   .sheet { margin-inline: -8px; }
+}
+
+@media (max-width: 359px) {
+  #counts.long { border-spacing: 2px; }
+  #counts.long th, #counts.long td { padding-inline: 4px; }
+  #counts.long th[scope="row"] { padding-left: 0; }
 }
 
 /* theme toggle: the sun shows in dark, the moon in light */
