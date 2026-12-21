@@ -122,6 +122,11 @@ f.onload = async () => {
     dist.dispatchEvent(new w.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })); await wait(500);
     check("arrow key nudges threshold by 0.05", d.getElementById("n-thr").value === "10.05", d.getElementById("n-thr").value);
 
+    const press = async (key) => { dist.dispatchEvent(new w.KeyboardEvent("keydown", { key, bubbles: true })); await wait(200); return d.getElementById("n-thr").value; };
+    const keys = [await press("PageUp"), await press("PageDown"), await press("Home"), await press("End"), await press("ArrowRight")].join(" ");
+    check("Page Up, Page Down, Home, End, and no step past the end", keys === "11.05 10.05 0 20 20", keys);
+    await type("n-thr", "10.05");
+
     // one colour system: each cell of the matrix, its legend swatch and its area of the chart share fill and outline
     const css = (sel) => w.getComputedStyle(d.querySelector(sel)), KEYS = ["tp", "fn", "fp", "tn"];
     check("cell, swatch and chart area share one fill and one outline", KEYS.every((k) => {

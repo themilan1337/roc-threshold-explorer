@@ -587,13 +587,26 @@
     return { x: ((ev.clientX - r.left) / r.width) * c.w, y: ((ev.clientY - r.top) / r.height) * c.h };
   }
   function drag(c, toThreshold) {
-    var down = false;
-    function move(ev) { if (down) set("thr", toThreshold(svgPoint(c, ev))); }
+    // A finger moves the threshold only on a sideways drag or a tap. An up or down swipe scrolls the page (the
+    // stylesheet's touch-action), and the browser then ends the gesture with pointercancel. The capture keeps the
+    // finger's events on the chart: a redraw removes the area under the finger, which would otherwise get them.
+    var down = false, x0 = 0, y0 = 0;
+    function move(ev) {
+      if (ev.pointerType === "touch" && !down) {
+        var dx = Math.abs(ev.clientX - x0);
+        if (dx > 6 && dx > Math.abs(ev.clientY - y0)) { down = true; c.svg.setPointerCapture(ev.pointerId); }
+      }
+      if (down) set("thr", toThreshold(svgPoint(c, ev)));
+    }
     c.svg.addEventListener("pointerdown", function (ev) {
+      if (ev.pointerType === "touch") { down = false; x0 = ev.clientX; y0 = ev.clientY; return; }
       down = true; c.svg.setPointerCapture(ev.pointerId); move(ev); ev.preventDefault();
     });
     c.svg.addEventListener("pointermove", move);
-    c.svg.addEventListener("pointerup", function () { down = false; });
+    c.svg.addEventListener("pointerup", function (ev) {
+      if (ev.pointerType === "touch" && !down) set("thr", toThreshold(svgPoint(c, ev)));
+      down = false;
+    });
     c.svg.addEventListener("pointercancel", function () { down = false; });
   }
   // The threshold of the curve point nearest the pointer. In sample mode the points are the sample's:
@@ -616,11 +629,15 @@
   drag(roc, function (pt) { return nearest(roc, pt, "fpr", "tpr"); });
   drag(pr, function (pt) { return nearest(pr, pt, "tpr", "ppv"); });
   dist.svg.addEventListener("keydown", function (ev) {
-    var step = ev.shiftKey ? 0.5 : 0.05, d = 0;
-    if (ev.key === "ArrowLeft" || ev.key === "ArrowDown") d = -step;
-    else if (ev.key === "ArrowRight" || ev.key === "ArrowUp") d = step;
+    var step = ev.shiftKey ? 0.5 : 0.05, t = state.thr;
+    if (ev.key === "ArrowLeft" || ev.key === "ArrowDown") t -= step;
+    else if (ev.key === "ArrowRight" || ev.key === "ArrowUp") t += step;
+    else if (ev.key === "PageDown") t -= 1;
+    else if (ev.key === "PageUp") t += 1;
+    else if (ev.key === "Home") t = XMIN;
+    else if (ev.key === "End") t = XMAX;
     else return;
-    ev.preventDefault(); set("thr", state.thr + d);
+    ev.preventDefault(); set("thr", clamp(t, XMIN, XMAX));
   });
 
   // ---------- wiring ----------

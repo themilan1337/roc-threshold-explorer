@@ -3,7 +3,9 @@
 // Checks, in light and dark: axe-core (WCAG 2.0, 2.1 and 2.2 A and AA tags plus best practice) must report no
 // violation; the keyboard walk (tab stops, names, visible focus); the contrast of the text drawn inside the
 // charts, measured on a rendered screenshot; and no console error, page error or Content-Security-Policy
-// violation (the page's own meta policy is in force, including Trusted Types). Exit code 1 on any failure; JSON on stdout.
+// violation (the page's own meta policy is in force, including Trusted Types). On the path / also real touch input
+// on a phone-sized screen (tests/browser/smoke.html can only send made-up events, which never scroll).
+// Exit code 1 on any failure; JSON on stdout.
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 const [modDir, base, ...paths] = process.argv.slice(2);
@@ -98,6 +100,50 @@ for (const p of paths) {
     await page.close();
   }
   out.pages[p] = rec;
+}
+
+// A finger on the charts: a swipe, straight or slanted, scrolls the page and leaves the threshold alone; a sideways
+// drag and a tap set it. The strokes on the scores chart start on a coloured area, which every redraw replaces.
+if (paths.includes('/')) {
+  const page = await browser.newPage();
+  await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  await page.goto(base + '/', { waitUntil: 'networkidle0' });
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  const now = () => page.evaluate(() => ({ y: scrollY, thr: window.__rocState.thr }));
+  // one stroke from the point (fx, fy) of a chart, given as shares of its size, by dx and dy pixels
+  const stroke = async (id, fx, fy, dx, dy) => {
+    await page.evaluate((id) => document.getElementById(id).scrollIntoView({ block: 'center' }), id);
+    await pause(200);
+    const [x, y, on] = await page.evaluate((id, fx, fy) => {
+      const r = document.getElementById(id).getBoundingClientRect(), x = r.left + r.width * fx, y = r.top + r.height * fy;
+      return [x, y, document.elementFromPoint(x, y).getAttribute('class') || ''];
+    }, id, fx, fy);
+    const a = await now();
+    await page.touchscreen.touchStart(x, y);
+    for (let i = 1; i <= 20 && (dx || dy); i++) { await page.touchscreen.touchMove(x + (dx * i) / 20, y + (dy * i) / 20); await pause(16); }
+    await page.touchscreen.touchEnd();
+    await pause(400);
+    const b = await now();
+    return { on, scrolled: Math.round(b.y - a.y), from: a.thr, to: b.thr };
+  };
+  out.touch = [];
+  const expect = (name, s, ok) => { out.touch.push({ name, ok, ...s }); if (!ok) failed = true; };
+  const still = (s) => s.to === s.from && s.scrolled > 50;
+  for (const id of ['dist', 'roc', 'pr']) {
+    expect(id + ': slanted swipe scrolls', ...((s) => [s, still(s)])(await stroke(id, 0.4, 0.75, 90, -200)));
+    expect(id + ': straight swipe scrolls', ...((s) => [s, still(s)])(await stroke(id, 0.4, 0.75, 0, -200)));
+  }
+  const area = (s) => s.on.startsWith('area');
+  let s = await stroke('dist', 0.45, 0.8, 100, 10);
+  // the chart is 420 units wide with 14 units of margin on each side, for scores 0 to 20
+  const width = await page.evaluate(() => document.getElementById('dist').getBoundingClientRect().width);
+  const want = (((0.45 + 100 / width) * 420 - 14) / 392) * 20;
+  expect('dist: sideways drag follows the finger to its end', s, area(s) && Math.abs(s.to - want) < 0.1 && s.scrolled === 0);
+  s = await stroke('dist', 0.45, 0.8, 0, -200);
+  expect('dist: the swipe after a drag scrolls', s, area(s) && still(s));
+  s = await stroke('dist', 0.3, 0.5, 0, 0);
+  expect('dist: tap sets the threshold', s, Math.abs(s.to - ((0.3 * 420 - 14) / 392) * 20) < 0.1);
+  await page.close();
 }
 await browser.close();
 console.log(JSON.stringify(out, null, 1));
