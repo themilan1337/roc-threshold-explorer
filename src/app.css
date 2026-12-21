@@ -281,6 +281,11 @@
   .notes h2 { @apply m-0 mb-4 text-[24px] leading-tight; }
   .notes p { margin: 0 0 14px; font-size: 17px; line-height: 1.7; hyphens: none; }
   .notes p:last-child { margin-bottom: 0; }
+  .notes .formula { display: block; margin-block: 8px; }
+  .credits { padding-top: 16px; }
+  .credits h2 { @apply mb-1 text-[17px]; }
+  .credits a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  .credits a:hover { text-decoration-thickness: 2px; }
   .foot { margin-top: 32px; background: var(--band); }
   .foot .wrap { padding-top: 24px; padding-bottom: 32px; }
   .foot p { margin: 0 0 8px; max-width: 90ch; font-size: 13px; line-height: 1.6; color: var(--ink-2); }

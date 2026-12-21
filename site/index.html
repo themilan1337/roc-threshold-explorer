@@ -127,16 +127,23 @@
 
 <div class="wrap">
 <section class="notes" aria-labelledby="notes-h">
-  <h2 id="notes-h">Reading the numbers</h2>
-  <p><strong>Prevalence.</strong> Sensitivity and specificity belong to the test and stay the same at any prevalence. PPV and NPV also depend on how common the disease is: PPV = sens x prev / (sens x prev + (1 - spec) x (1 - prev)), so a rare disease turns many positive results into false alarms. Lower the prevalence and the whole precision-recall curve drops, while the ROC curve stays where it is.</p>
-  <p><strong>No-skill lines.</strong> When the two groups score the same, the ROC curve is the diagonal and the precision-recall curve is the flat line at the prevalence.</p>
-  <p><strong>AUROC and AUPRC.</strong> AUROC is the area under the ROC curve: the chance that a random person with the disease scores above a random person without it. AUPRC is the area under the precision-recall curve, the integral of precision over recall. For the exact curves the page computes that integral (Boyd, Eng and Page, 2013). For a random sample it reports average precision (AP), the usual estimate of the same area: the precision at each threshold times the rise in recall there, summed, as scikit-learn computes it. For one sample AP and the area under straight lines joining its points are not the same number, and the straight lines can overstate the area. Neither AUROC nor AUPRC is the better summary in general, including when the disease is rare (McDermott et al., NeurIPS 2024), so read both charts.</p>
+  <h2 id="notes-h">Reading the graphs and numbers</h2>
+  <p><strong>ROC and Precision-Recall Curves:</strong> The contours (shapes) of these curves are determined by the discriminatory power of the test (and, for the precision-recall curve, also by the prevalence). The areas under these curves (AUROC and AUPRC) increase as the discriminatory power of the test increases (i.e., as the test better &ldquo;separates&rdquo; the distributions of the disease and non-disease populations).</p>
+  <p><strong>Threshold:</strong> For given ROC and Precision-Recall curves, the value of the threshold determines the sensitivity, specificity, PPV, and NPV of the test (i.e., where <em>along</em> the curves the test is operating). Viewed another way, the trade-offs between sensitivity and specificity and between sensitivity and PPV across all values of the threshold <em>define</em> the contours of the ROC and Precision-Recall curves, respectively.</p>
+  <p><strong>Prevalence:</strong> Sensitivity and specificity at any threshold value are determined by the test alone, and are not affected by changing prevalence. However, PPV and NPV are influenced by sensitivity, specificity, <em>and</em> prevalence: <span class="formula">PPV = sens &times; prev / (sens &times; prev + (1 &minus; spec) &times; (1 &minus; prev)) [Bayes&rsquo; rule].</span> Hence, when prevalence is lower, the precision-recall curve deteriorates (drops), while the ROC curve remains unchanged.</p>
+  <p><strong>No-skill line:</strong> For tests with no discriminatory power (&ldquo;useless predictors&rdquo;), PPV&nbsp;=&nbsp;prevalence at every threshold value because the result of the test provides no additional information to distinguish disease and non-disease patients. Hence, the precision-recall curve is a flat line at the value of the prevalence (prior probability).</p>
+  <p><strong>Technical Points:</strong> For &ldquo;exact&rdquo; curves, the actual integral for the AUPRC is computed (Boyd, Eng and Page, 2013). For random samples, the average precision (AP) is computed, i.e., the sum of the precision at each threshold times the rise in recall at that point. This computation, however, can overstate the actual AUPRC.</p>
+</section>
+<section class="notes credits" aria-labelledby="credits-h">
+  <h2 id="credits-h">Credits:</h2>
+  <p>Concept by <a href="https://med.stanford.edu/profiles/walter-sujansky">Walter Sujansky, MD, PhD</a><br>
+  Design and Implementation by <a href="https://www.linkedin.com/in/gorislavets/">Milan Gorislavets</a> and <a href="https://www.linkedin.com/in/kamilya-mukh-124429330/">Kamilya Mukh</a></p>
 </section>
 </div>
 
 <footer class="foot"><div class="wrap">
-  <p>Version 5, 8 December 2026, for teaching the trade-offs of a test threshold.</p>
-  <p>Definitions: PPV = sens x prev / (sens x prev + (1 - spec) x (1 - prev)); AUROC = P(a random disease score is above a random no-disease score) = Phi((mean1 - mean0) / sqrt(sd0^2 + sd1^2)); AUPRC = the integral of precision over recall. In sample mode AUROC is the share of (disease, no-disease) pairs in the sample ranked the right way, and AUPRC is estimated by average precision. The page runs entirely in your browser; nothing is sent anywhere.</p>
+  <p>ROC Threshold Explorer, version 5, 8 December 2026.</p>
+  <p>Definitions: PPV = sens &times; prev / (sens &times; prev + (1 &minus; spec) &times; (1 &minus; prev)); AUROC = P(a random disease score is above a random non-disease score) = Phi((mean1 &minus; mean0) / sqrt(sd0&sup2; + sd1&sup2;)); AUPRC = the integral of precision over recall. In sample mode AUROC is the share of (disease, non-disease) pairs in the sample ranked the right way, and AUPRC is estimated by average precision. The page runs entirely in your browser; nothing is sent anywhere.</p>
 </div></footer>
 
 </body>

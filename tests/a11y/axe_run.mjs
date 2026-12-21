@@ -93,7 +93,7 @@ for (const p of paths) {
           tabs.push(d);
         }
         s.tabStops = tabs;
-        if ((p === '/' && tabs.length !== 24) || tabs.some((t) => !t.name.trim() || !t.outline)) failed = true;
+        if ((p === '/' && tabs.length !== 27) || tabs.some((t) => !t.name.trim() || !t.outline)) failed = true;
       }
     }
     rec[scheme] = s;
