@@ -9,8 +9,8 @@
     start: DEFAULTS,
     apart: { mu0: 9.7, s0: 1.5, mu1: 16, s1: 1.5, prev: 0.2, thr: 12.5 },
     close: { mu0: 9.7, s0: 1.5, mu1: 10.5, s1: 1.5, prev: 0.2, thr: 10 },
-    same: { mu0: 9.7, s0: 1.5, mu1: 9.7, s1: 1.5, prev: 0.1, thr: 10 },
-    rare: { mu0: 9.7, s0: 1.5, mu1: 13.5, s1: 1.5, prev: 0.01, thr: 12 }
+    same: { mu0: 9.7, s0: 1.5, mu1: 9.7, s1: 1.5, prev: 0.2, thr: 10 },
+    rare: Object.assign({}, DEFAULTS, { prev: 0.01 })  // the Good predictor in a population where the disease is rare
   };
   // slider range (what the slider offers) and hard range (what a typed number may be)
   var SPEC = [
@@ -129,6 +129,13 @@
       // how far along the slider the value is; the stylesheet fills the track up to there (CSSOM, so no style attribute)
       i.rng.style.setProperty("--p", clamp((v - s.min) / (s.max - s.min), 0, 1).toFixed(4));
       if (s.k !== skipKey) i.num.value = +v.toFixed(s.dec);
+    });
+    // Mark the example whose distributions and prevalence are the ones on the page. The threshold is left out on
+    // purpose: moving it changes the decision, not the predictor.
+    document.querySelectorAll("[data-preset]").forEach(function (b) {
+      var p = PRESETS[b.getAttribute("data-preset")];
+      if (["mu0", "s0", "mu1", "s1", "prev"].every(function (k) { return Math.abs(p[k] - state[k]) < 1e-9; })) b.setAttribute("aria-current", "true");
+      else b.removeAttribute("aria-current");
     });
     document.getElementById("linkSd").checked = opts.linkSd;
     document.getElementById("weighted").checked = opts.weighted;

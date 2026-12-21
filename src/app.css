@@ -132,8 +132,9 @@
   @media (min-width: 1280px) { .sheet { padding: 28px; gap: 28px; } }
 
   /* ---------- controls ---------- */
-  .presets { @apply mb-5 flex flex-wrap items-center gap-2; }
-  .presets-label { @apply mr-1 w-full text-sm font-semibold text-ink-2; }
+  .presets { @apply mb-4 grid gap-0.5; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); }
+  .presets-label { @apply col-span-full mb-1 text-sm font-semibold text-ink-2; }
+  .presets button:last-child { grid-column: 1 / -1; }
   button, .btn { font: inherit; }
   .presets button, .actions button, #redraw {
     @apply inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border-0 px-3 py-2 text-sm font-medium text-ink transition-colors duration-150;
@@ -141,12 +142,14 @@
   }
   .presets button:hover, .actions button:hover, #redraw:hover { background: var(--btn-hover); }
   .presets button:active, .actions button:active, #redraw:active { background: var(--ink); color: var(--sheet); }
+  .presets button { @apply min-h-[34px] justify-start py-1 text-left; }
+  .presets button[aria-current], .presets button[aria-current]:hover { background: var(--ink); color: var(--sheet); }
   #redraw { margin-top: 8px; }
 
   #controls { display: block; }
-  .group-h { @apply mb-2 mt-5 text-sm font-semibold text-ink-2; font-family: var(--font-sans); }
+  .group-h { @apply mb-1 mt-4 text-sm font-semibold text-ink-2; font-family: var(--font-sans); }
   #controls .group-h:first-child { margin-top: 0; }
-  .ctl { margin: 0 0 14px; }
+  .ctl { margin: 0 0 10px; }
   .ctl .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .ctl label { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
   .ctl.dis label::before, .ctl.non label::before { content: ""; width: 10px; height: 10px; border-radius: 9999px; flex: none; }
@@ -158,6 +161,7 @@
     width: 6.5em; min-height: 36px; padding: 4px 8px; border: 0; border-radius: 6px 6px 0 0;
     background: var(--field); color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink-3);
   }
+  .ctl input[type="number"] { width: 5.5em; }
   input[type="range"] {
     --p: 0; appearance: none; width: 100%; height: 28px; margin: 2px 0 0; padding: 0; cursor: pointer;
     background: linear-gradient(to right, var(--ink) calc(10px + (100% - 20px) * var(--p)), var(--track) calc(10px + (100% - 20px) * var(--p))) center / 100% 4px no-repeat;
@@ -282,6 +286,7 @@
   input[type="number"] { min-height: 44px; }
   .check { min-height: 44px; }
   .presets button, .actions button, #redraw { min-height: 44px; }
+  .presets { gap: 8px; }
   input[type="range"] { height: 44px; background-position: center; }
   input[type="range"]::-webkit-slider-runnable-track { height: 44px; }
   input[type="range"]::-webkit-slider-thumb { margin-top: 12px; width: 24px; height: 24px; }
@@ -303,6 +308,7 @@
   .marker { fill: CanvasText; stroke: Canvas; }
   svg text { fill: CanvasText; }
   .hist.dis, .hist.non { stroke: CanvasText; }
+  .presets button[aria-current] { outline: 2px solid Highlight; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition-duration: .01ms !important; animation-duration: .01ms !important; scroll-behavior: auto !important; }

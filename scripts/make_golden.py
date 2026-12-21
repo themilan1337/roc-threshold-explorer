@@ -24,7 +24,7 @@ OUT_SAMPLING = OUT.with_name("golden_sampling.json")
 
 def cases() -> list[Params]:
     fixed = [
-        Params(9.7, 1.5, 12.25, 1.5, 0.2, 10),  # starting values seen on the 17 Nov call
+        Params(9.7, 1.5, 12.25, 1.5, 0.2, 10),  # the default view
         Params(9.7, 1.5, 13.5, 1.5, 0.2, 12),
         Params(9.7, 1.5, 16.0, 1.5, 0.2, 12),
         Params(9.7, 1.5, 10.5, 1.5, 0.2, 10),

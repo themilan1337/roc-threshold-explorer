@@ -167,8 +167,9 @@ def test_unequal_sds_make_the_roc_cross_the_diagonal():
 @pytest.mark.parametrize(
     "p",
     [
-        Params(9.7, 1.5, 12.25, 1.5, 0.2),  # starting values
-        Params(9.7, 1.5, 13.5, 1.5, 0.01),  # rare disease preset
+        Params(9.7, 1.5, 12.25, 1.5, 0.2),  # Good predictor (the default view)
+        Params(9.7, 1.5, 12.25, 1.5, 0.01),  # Good predictor, low prevalence
+        Params(9.7, 1.5, 13.5, 1.5, 0.01),  # means further apart, rare disease
         Params(9.0, 1.5, 12.0, 1.5, 0.25),  # a second reference parameter set
         Params(9.7, 4.0, 16.0, 0.3, 0.2),  # narrow disease group (old grid: 0.0015 off)
         Params(9.7, 0.05, 12.25, 20.0, 0.01),  # narrow no-disease group, very wide disease group

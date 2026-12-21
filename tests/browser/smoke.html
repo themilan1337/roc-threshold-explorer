@@ -70,11 +70,25 @@ f.onload = async () => {
     check("prevalence down: sensitivity unchanged", metric("Sensitivity") === sensBefore, metric("Sensitivity"));
     check("prevalence down: PPV falls", parseFloat(metric("PPV (precision)")) < ppvBefore, metric("PPV (precision)"));
 
-    // identical groups preset: AUC 0.500
-    d.querySelector('[data-preset="same"]').click(); await wait(500);
-    check("identical groups: AUROC 0.500", metric("AUROC") === "0.500", metric("AUROC"));
-    check("identical groups: AUPRC equals prevalence 0.100", metric("AUPRC") === "0.100", metric("AUPRC"));
-    check("identical groups: PPV equals prevalence 0.100", metric("PPV (precision)") === "0.100", metric("PPV (precision)"));
+    // the five example buttons: visible name, then sensitivity, specificity, PPV, AUROC, AUPRC, and the marked one
+    const PRESETS = [
+      ["start", "Good predictor", "0.933 0.579 0.357 0.885 0.703"],
+      ["apart", "Great predictor", "0.990 0.969 0.889 0.999 0.995"],
+      ["close", "Marginal predictor", "0.631 0.579 0.273 0.647 0.311"],
+      ["same", "Useless predictor", "0.421 0.579 0.200 0.500 0.200"],
+      ["rare", "Good predictor, low prevalence", "0.933 0.579 0.022 0.885 0.167"],
+    ];
+    const marked = () => [...d.querySelectorAll("[data-preset][aria-current]")].map((b) => b.dataset.preset).join();
+    for (const [key, name, want] of PRESETS) {
+      const b = d.querySelector(`[data-preset="${key}"]`); b.click(); await wait(300);
+      const got = ["Sensitivity", "Specificity", "PPV (precision)", "AUROC", "AUPRC"].map(metric).join(" ");
+      check("example " + name, b.textContent.trim() === name && got === want && marked() === key, b.textContent.trim() + ": " + got + ", marked " + marked());
+    }
+    const type = async (id, v) => { const e = d.getElementById(id); e.value = v; e.dispatchEvent(new w.Event("input", { bubbles: true })); await wait(300); };
+    await type("n-thr", "12");
+    check("a new threshold keeps the example marked", marked() === "rare", marked());
+    await type("n-prev", "0.3");
+    check("a new prevalence clears the mark", marked() === "", marked());
 
     // far threshold: undefined values shown as n/a, no exception
     const t = d.getElementById("n-thr"); t.value = "100"; t.dispatchEvent(new w.Event("input", { bubbles: true })); await wait(500);
