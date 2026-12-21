@@ -3,7 +3,8 @@
 ## Reporting a vulnerability
 
 Please report it privately: open the repository's **Security** tab and choose **Report a vulnerability** (GitHub
-private vulnerability reporting). Do not open a public issue for a vulnerability. A confirmed problem is fixed on `main` and noted in the commit message.
+private vulnerability reporting). Do not open a public issue for a vulnerability. A confirmed problem is fixed on `main` and
+noted in [CHANGELOG.md](CHANGELOG.md).
 
 ## Threat model
 
@@ -13,10 +14,12 @@ clamped to fixed ranges and compared as exact strings. Nothing from the hash rea
 realistic risks are therefore:
 
 - **Script injection (XSS).** The page has no HTML sink: every DOM write uses `createElement`, `createElementNS`,
-  `textContent` or `setAttribute` with constant attribute names, and the two list clears use `replaceChildren()`.
+  `textContent`, `setAttribute` with constant attribute names, or `append()` with plain text, which makes a text node,
+  and the two list clears use `replaceChildren()`.
   There is no inline script, no inline style, no `style=` attribute and no event-handler attribute.
 - **A compromised dependency or host.** The page loads no third-party code and no remote resource. The only external
-  string in the code is the SVG namespace URI. Build and test tools never run on the host.
+  strings are the SVG namespace URI and the three links in the credits, which load nothing: the browser opens one only
+  on a click, and the page's `no-referrer` policy applies. Build and test tools never run on the host.
 - **Clickjacking and data leaks through headers.** Covered by the headers below.
 
 ## Content-Security-Policy

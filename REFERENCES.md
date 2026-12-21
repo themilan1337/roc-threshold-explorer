@@ -9,14 +9,15 @@ What the formulas and the choices on the page rest on. Each entry says what it i
   Why the page draws the precision-recall curve next to the ROC curve, and why the no-skill precision-recall line is
   the prevalence.
 - Boyd K, Eng KH, Page CD. "Area under the Precision-Recall Curve: Point Estimates and Confidence Intervals." Machine
-  Learning and Knowledge Discovery in Databases (ECML PKDD 2013), Lecture Notes in Computer Science 8190.
+  Learning and Knowledge Discovery in Databases (ECML PKDD 2013), Lecture Notes in Computer Science 8190, pp. 451-466.
   https://doi.org/10.1007/978-3-642-40994-3_29
   The definition of AUPRC used on the page: the integral of precision over recall (equation 1), computed with
-  trapezoids in recall at thresholds placed on both groups' scores.
+  trapezoids in recall at thresholds placed on both groups' scores. Section 4.1 is also the source for the note that
+  average precision can overstate the area: its estimators tend to be too high when there are few positives.
 - McDermott MBA et al. "A Closer Look at AUROC and AUPRC under Class Imbalance." Advances in Neural Information
   Processing Systems 37 (NeurIPS 2024).
   https://proceedings.neurips.cc/paper_files/paper/2024/hash/4df3510ad02a86d69dc32388d91606f8-Abstract-Conference.html
-  The counter-view that AUPRC is not always the better summary under class imbalance, shown beside AUROC on the page.
+  Background reading: the counter-view that AUPRC is not always the better summary under class imbalance.
 
 ## Documentation and background
 
