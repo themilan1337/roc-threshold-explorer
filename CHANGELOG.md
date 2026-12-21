@@ -32,6 +32,9 @@ setting. Links saved from any earlier version keep working in every version.
   sideways drag or a tap moves it.
 - At a low prevalence the AUPRC label no longer covers the precision-recall curve, and the dashed guide no longer runs
   through the no-skill label.
+- At the ends of the scale no word of the scores chart is cut off, and the note about no positive results is readable
+  where it crosses the curve.
+- A link pasted into a tab that already shows the page opens it.
 - Printing after switching to the dark theme, and high-contrast (forced colours) mode.
 - The browser tests now fail when a check fails.
 

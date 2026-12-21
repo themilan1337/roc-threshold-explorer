@@ -120,6 +120,12 @@ f.onload = async () => {
       check("example " + name + ": the AUPRC label is clear of the curve and the dot", !hit, JSON.stringify([lab.x, lab.y]));
       check("example " + name, b.textContent.trim() === name && got === want && marked() === key, b.textContent.trim() + ": " + got + ", marked " + marked());
     }
+    // at the ends of the scale a word that has no room is left out, never cut off
+    for (const [key, word] of [["End", "positive"], ["Home", "negative"]]) {
+      dist.dispatchEvent(new w.KeyboardEvent("keydown", { key, bubbles: true })); await wait(200);
+      const vb = dist.viewBox.baseVal.width, out = [...dist.querySelectorAll("text")].filter((t) => { const b = t.getBBox(); return b.x < -1 || b.x + b.width > vb + 1; }).map((t) => t.textContent);
+      check(key + ": no word of the scores chart is cut off", out.length === 0 && ![...dist.querySelectorAll("text")].some((t) => t.textContent === word), out.join());
+    }
     const type = async (id, v) => { const e = d.getElementById(id); e.value = v; e.dispatchEvent(new w.Event("input", { bubbles: true })); await wait(300); };
     await type("n-thr", "12");
     check("a new threshold keeps the example marked", marked() === "rare", marked());

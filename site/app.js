@@ -297,8 +297,10 @@
     var label = "threshold " + p.thr.toFixed(2);
     var right = tx > c.x1 - (distNarrow ? 130 : 150);
     c.text(right ? tx - 12 : tx + 12, c.y1 - 1, label, { "text-anchor": right ? "end" : "start", "font-size": distNarrow ? 15 : 17, class: "lbl" });
-    c.text(tx - 6, c.y1 + 18, "negative", { "text-anchor": "end", "font-size": distNarrow ? 12 : 14 });
-    c.text(tx + 6, c.y1 + 18, "positive", { "text-anchor": "start", "font-size": distNarrow ? 12 : 14 });
+    // at the ends of the scale one side has no room for its word
+    var room = distNarrow ? 58 : 68;
+    if (tx - c.x0 > room) c.text(tx - 6, c.y1 + 18, "negative", { "text-anchor": "end", "font-size": distNarrow ? 12 : 14 });
+    if (c.x1 - tx > room) c.text(tx + 6, c.y1 + 18, "positive", { "text-anchor": "start", "font-size": distNarrow ? 12 : 14 });
     c.svg.setAttribute("aria-valuenow", p.thr.toFixed(2));
     c.svg.setAttribute("aria-valuetext", "threshold " + p.thr.toFixed(2) + ", sensitivity " + f3(m.sens) + ", specificity " + f3(m.spec));
   }
@@ -444,14 +446,24 @@
     var apText = ap === null ? null : sampled
       ? "AUPRC " + R.empiricalAp(empirical()).toFixed(3) + " (exact " + ap.toFixed(3) + ")"
       : "AUPRC " + ap.toFixed(3);
-    // the label goes to the top right corner when the curve runs low there, so it never covers the curve or the dot
-    var mid = (sampled ? empirical() : curves()).reduce(function (b, q) { return q.ppv !== null && Math.abs(q.tpr - 0.7) < Math.abs(b.tpr - 0.7) ? q : b; });
-    if (apText) c.text(c.x1 - 8, mid.ppv < 0.5 ? c.y1 + 20 : c.y0 - 10, apText, { "text-anchor": "end", "font-size": 14, class: "halo lbl" });
+    // the label stands at the right-hand edge, at the first height that no drawn curve runs through
+    var from = sampled ? 0.4 : 0.7, drawn = sampled ? [empirical(), curves()] : [curves()];
+    var crossings = function (height) {
+      return drawn.reduce(function (n, pts) {
+        return n + pts.filter(function (q, i) {
+          var p = pts[i - 1];
+          return p && p.ppv !== null && q.ppv !== null && Math.max(p.tpr, q.tpr) >= from &&
+            Math.min(p.ppv, q.ppv) <= height + 0.06 && Math.max(p.ppv, q.ppv) >= height - 0.06;
+        }).length;
+      }, 0);
+    };
+    var height = [0.045, 0.955, 0.5, 0.35, 0.65, 0.2, 0.8].reduce(function (best, h) { return crossings(h) < crossings(best) ? h : best; });
+    if (apText) c.text(c.x1 - 8, c.Y(height, 0, 1) + 5, apText, { "text-anchor": "end", "font-size": 14, class: "halo lbl" });
     if (m.ppv !== null) {
       guides(c, c.X(m.sens, 0, 1), c.Y(m.ppv, 0, 1));
       el("circle", { cx: c.X(m.sens, 0, 1), cy: c.Y(m.ppv, 0, 1), r: 7, class: "marker" }, c.svg);
     }
-    else c.text((c.x0 + c.x1) / 2, c.y1 + 40, "No positive results at this threshold: precision is undefined", { "text-anchor": "middle", class: "lbl" });
+    else c.text((c.x0 + c.x1) / 2, c.y1 + 40, "No positive results at this threshold: precision is undefined", { "text-anchor": "middle", class: "halo lbl" });
     c.svg.setAttribute("aria-label", "Precision-recall curve" + (sampled ? " of the random sample" : "") + (apText ? ". " + apText : "") + ". No-skill line at " + base.toFixed(2) +
       ". At threshold " + state.thr.toFixed(2) + ": recall " + f3(m.sens) + ", precision " + f3(m.ppv) + ". The threshold can also be set with the number boxes and sliders.");
   }
@@ -696,6 +708,8 @@
   buildControls();
   readHash();
   window.addEventListener("resize", function () { if (layoutDist()) render(); });
+  // a link pasted into a tab that already shows the page only changes the part after #: open it like a new page
+  window.addEventListener("hashchange", function () { location.reload(); });
   render();
   // Read-only test hooks: tests/browser/smoke.html looks at the state and options through these two names.
   window.__rocState = state;

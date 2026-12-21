@@ -46,6 +46,25 @@ const load = (src, w, h) => new Promise((res) => {
       const got = [...o.contentDocument.querySelectorAll("#metricList dd")].slice(0, 3).map((x) => x.firstChild.textContent).join("/");
       check("an old link opens as before: " + hash.slice(0, 17), got === want, got);
     }
+    // a link pasted into a tab that already shows the page opens it
+    const again = await load("../../site/index.html", 1200, 900); await wait(300);
+    await new Promise((res) => { again.onload = res; again.contentWindow.location.hash = "#thr=15&prev=0.05"; }); await wait(300);
+    check("a link pasted into an open tab is opened", again.contentWindow.__rocState.thr === 15 && again.contentWindow.__rocState.prev === 0.05, JSON.stringify(again.contentWindow.__rocState));
+    // in sample mode the AUPRC label keeps clear of the sample curve and of the exact curve (at a low prevalence a
+    // sample has so few patients that one step of its curve can cross the whole chart and leave no free height)
+    for (const prev of ["0.2"]) {
+      const f2 = await load("../../site/index.html#mode=s&seed=1&prev=" + prev, 1200, 900); await wait(300);
+      const covered = [];
+      for (let seed = 1; seed <= 25; seed++) {
+        f2.contentWindow.__rocOpts.seed = seed; f2.contentDocument.getElementById("ns").dispatchEvent(new f2.contentWindow.Event("change", { bubbles: true })); await wait(40);
+        const lab = [...f2.contentDocument.querySelectorAll("#pr text")].find((t) => t.textContent.startsWith("AUPRC")).getBBox();
+        for (const p of f2.contentDocument.querySelectorAll("#pr path.curve")) {
+          const len = p.getTotalLength();
+          for (let i = 0; i <= 300; i++) { const q = p.getPointAtLength((len * i) / 300); if (q.x > lab.x && q.x < lab.x + lab.width && q.y > lab.y && q.y < lab.y + lab.height) { covered.push(seed); break; } }
+        }
+      }
+      check("sample mode, prevalence " + prev + ", seeds 1 to 25: the AUPRC label covers no curve", covered.length === 0, covered.join());
+    }
     // hostile hash values must leave every setting inside its range and put nothing into the page
     const h = await load("../../site/index.html#thr=NaN&prev=1e99&mu1=%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E&s1=-5&mu0=Infinity&n=9e99&ns=-5&n1=0&n0=999999&seed=-1&mode=%3Cscript%3E", 1200, 900); await wait(500);
     const st = h.contentWindow.__rocState, op = h.contentWindow.__rocOpts, hd = h.contentDocument;
