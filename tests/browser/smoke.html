@@ -34,7 +34,7 @@ f.onload = async () => {
     const plain = (x) => x.textContent.replace(/\s+/g, " ").trim();
     const same = (name, sel, want) => { const got = [...d.querySelectorAll(sel)].map(plain), i = want.findIndex((t, k) => t !== got[k]); check(name, got.length === want.length && i < 0, got.length + " found, first difference: " + got[i]); };
     same("title, exact words", "h1", ["Understanding the Accuracy of Predictive Tests, Algorithms, and ML Models:"]);
-    check("the browser title is the title without its colon", d.title + ":" === plain(d.querySelector("h1")), d.title);
+    check("the browser title names the subject", d.title === "Interactive ROC and Precision-Recall Curves: Test Accuracy", d.title);
     same("second title line, exact words", "hgroup p", ["How a predictor\u2019s discriminatory power and threshold values influence standard accuracy metrics"]);
     same("introduction, exact words", ".intro p", [
       "The test below generates continuous scores reflecting patients\u2019 likelihoods of having or not having a disease.",

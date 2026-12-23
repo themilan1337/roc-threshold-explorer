@@ -4,6 +4,19 @@ The version counts what a course handout or a saved link can rely on. **Major:**
 that a handout may name has changed. **Minor:** something was added. **Patch:** a fix that changes no name and no
 setting. Links saved from any earlier version keep working in every version.
 
+## [6.1.0] - 2026-12-23
+
+### Added
+
+- The explanation is five topics that open under their names, one by one or all together. Its words are the same. The
+  search of the browser finds and opens a closed one, and on paper all of them are open.
+- A description of the page and its authors for search engines, and one sentence in the footer that says what the page is.
+
+### Changed
+
+- The credits are larger.
+- The title in the browser tab starts with "Interactive ROC and Precision-Recall Curves". The heading of the page is the same.
+
 ## [6.0.0] - 2026-12-22
 
 ### Changed

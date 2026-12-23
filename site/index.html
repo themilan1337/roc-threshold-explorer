@@ -5,14 +5,37 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Understanding the Accuracy of Predictive Tests, Algorithms, and ML Models</title>
-<meta name="description" content="Change a test&rsquo;s discriminatory power, threshold, and prevalence, and see sensitivity, specificity, PPV, NPV, and the ROC and precision-recall curves respond.">
+<title>Interactive ROC and Precision-Recall Curves: Test Accuracy</title>
+<meta name="description" content="Move a test&rsquo;s threshold or prevalence and see PPV, NPV, ROC and precision-recall curves respond. By Walter Sujansky, Milan Gorislavets and Kamilya Mukh.">
+<meta name="author" content="Walter Sujansky, Milan Gorislavets, Kamilya Mukh">
 <link rel="icon" href="data:,">
 <link rel="preload" href="fonts/inter-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/plus-jakarta-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=6.0.0">
-<script src="metrics.js?v=6.0.0" defer></script>
-<script src="app.js?v=6.0.0" defer></script>
+<link rel="stylesheet" href="style.css?v=6.1.0">
+<script src="metrics.js?v=6.1.0" defer></script>
+<script src="app.js?v=6.1.0" defer></script>
+<!-- For search engines: what this page is and who made it. Data only, no browser runs it. It repeats the credits and the footer. -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": ["WebApplication", "LearningResource"],
+  "name": "ROC Threshold Explorer",
+  "headline": "Understanding the Accuracy of Predictive Tests, Algorithms, and ML Models",
+  "description": "Move a test’s threshold or prevalence and see PPV, NPV, ROC and precision-recall curves respond. By Walter Sujansky, Milan Gorislavets and Kamilya Mukh.",
+  "inLanguage": "en",
+  "applicationCategory": "EducationalApplication",
+  "learningResourceType": "interactive simulation",
+  "about": ["Sensitivity and specificity", "Positive and negative predictive value", "Prevalence", "Confusion matrix", "ROC curve", "Precision-recall curve"],
+  "softwareVersion": "6.1.0",
+  "dateModified": "2026-12-23",
+  "creditText": "Concept by Walter Sujansky, MD, PhD. Design and Implementation by Milan Gorislavets and Kamilya Mukh.",
+  "author": [
+    {"@type": "Person", "name": "Walter Sujansky", "honorificSuffix": "MD, PhD", "url": "https://med.stanford.edu/profiles/walter-sujansky"},
+    {"@type": "Person", "name": "Milan Gorislavets", "url": "https://gorislavets.com/", "sameAs": ["https://www.linkedin.com/in/gorislavets/"]},
+    {"@type": "Person", "name": "Kamilya Mukh", "url": "https://www.linkedin.com/in/kamilya-mukh-124429330/", "sameAs": ["https://kmukh.me/"]}
+  ]
+}
+</script>
 </head>
 <body>
 <header class="wrap page-head">
@@ -175,7 +198,7 @@
 </div>
 
 <footer class="foot"><div class="wrap">
-  <p>ROC Threshold Explorer, version 6.0.0, 22 December 2026.</p>
+  <p>ROC Threshold Explorer, version 6.1.0, 23 December 2026. An interactive ROC curve and precision-recall curve for teaching how the threshold, the prevalence and the discriminatory power affect the accuracy of a test.</p>
   <p>Definitions: PPV = sens &times; prev / (sens &times; prev + (1 &minus; spec) &times; (1 &minus; prev)); AUROC = P(a random disease score is above a random non-disease score) = Phi((mean1 &minus; mean0) / sqrt(sd0&sup2; + sd1&sup2;)); AUPRC = the integral of precision over recall. In sample mode AUROC is the share of (disease, non-disease) pairs in the sample ranked the right way, and AUPRC is estimated by average precision. The page runs entirely in your browser; nothing is sent anywhere.</p>
 </div></footer>
 

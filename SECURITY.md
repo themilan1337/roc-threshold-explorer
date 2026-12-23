@@ -16,7 +16,8 @@ realistic risks are therefore:
 - **Script injection (XSS).** The page has no HTML sink: every DOM write uses `createElement`, `createElementNS`,
   `textContent`, `setAttribute` with constant attribute names, or `append()` with plain text, which makes a text node,
   and the two list clears use `replaceChildren()`.
-  There is no inline script, no inline style, no `style=` attribute and no event-handler attribute.
+  There is no inline script that a browser would run (the one block in the head is JSON-LD, data for search engines), no
+  inline style, no `style=` attribute and no event-handler attribute.
 - **A compromised dependency or host.** The page loads no third-party code and no remote resource. The only external
   strings are the SVG namespace URI and the three links in the credits, which load nothing: the browser opens one only
   on a click, and the page's `no-referrer` policy applies. Build and test tools never run on the host.

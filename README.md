@@ -23,6 +23,7 @@ page makes no network request: everything you enter stays in your browser.
 - **Sample mode:** draw a sample of n people with a seeded generator, see the empirical curves, overlay 20 more
   samples, and compare AUPRC with the exact value.
 - **Binormal view:** the `a` and `b` parameters and a warning when unequal spreads make the ROC curve cross the diagonal.
+- **Reading the graphs and numbers:** five short explanations that open under their names.
 
 Every setting lives in the URL hash, so the **Copy link to these settings** button gives a link that reproduces the exact view.
 Example: `index.html#mode=s&seed=3&k=1&thr=12`. Values from the hash are parsed as numbers and clamped to fixed
@@ -82,7 +83,7 @@ npm run css:watch    # rebuild on every change
 
 ## Hosting this page
 
-Everything a web server needs is in the folder `site/`: static files, about 190 KB. There is no server code, no build
+Everything a web server needs is in the folder `site/`: static files, about 200 KB. There is no server code, no build
 step, no database, no cookie and no request to another site. All paths are relative, so any address works, for example
 `https://example.edu/tools/roc/`.
 
@@ -105,10 +106,10 @@ git -C roc-threshold-explorer pull --ff-only
 rsync -a --delete --exclude=_headers roc-threshold-explorer/site/ /var/www/html/tools/roc/
 ```
 
-*Approve each version first.* Every release has a tag; put the approved one in place of `v6.0.0`:
+*Approve each version first.* Every release has a tag; put the approved one in place of `v6.1.0`:
 
 ```sh
-git -C roc-threshold-explorer fetch --tags && git -C roc-threshold-explorer checkout v6.0.0
+git -C roc-threshold-explorer fetch --tags && git -C roc-threshold-explorer checkout v6.1.0
 rsync -a --delete --exclude=_headers roc-threshold-explorer/site/ /var/www/html/tools/roc/
 ```
 
@@ -143,6 +144,10 @@ its own `add_header` lines does not take over those of the level above.
 
 For Amazon S3, upload with `Cache-Control: no-cache` as object metadata and add the security headers with a CloudFront
 response headers policy.
+
+**Search engines.** The page may be indexed wherever it is hosted: it has no robots tag, and it names no main address,
+because the same file is served from several places. To keep a test copy out of the search results, send
+`X-Robots-Tag: noindex` from that copy only.
 
 **To show the page inside another page** (a course site), replace `frame-ancestors 'none'` with the address of that
 site and remove `X-Frame-Options`.
