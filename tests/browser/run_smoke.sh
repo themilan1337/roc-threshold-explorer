@@ -18,7 +18,8 @@ kill -0 "$SERVER" 2>/dev/null || { echo "port $PORT is already in use" >&2; exit
 FAIL=0
 for t in smoke:SMOKE layout:LAYOUT; do
   IFS=: read -r page word <<<"$t"
-  RES=$("$CHROME" --headless=new --disable-gpu --virtual-time-budget=60000 --dump-dom "http://127.0.0.1:$PORT/tests/browser/$page.html" 2>/dev/null |
+  # scroll bars take 15 px of the window on Linux and none on a Mac or a phone: without them the sizes below mean the same everywhere
+  RES=$("$CHROME" --headless=new --hide-scrollbars --disable-gpu --virtual-time-budget=60000 --dump-dom "http://127.0.0.1:$PORT/tests/browser/$page.html" 2>/dev/null |
     sed -n '/<pre id="out">/,/<\/pre>/p' | sed 's/<[^>]*>//g')
   printf '%s\n' "$RES"
   grep -qx "$word OK" <<<"$RES" || FAIL=1
