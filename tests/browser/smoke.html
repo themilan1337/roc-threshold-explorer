@@ -56,7 +56,7 @@ f.onload = async () => {
     const size = (sel) => parseFloat(w.getComputedStyle(d.querySelector(sel)).fontSize);
     check("the names in the credits are set larger than the text of the page", size(".credits dd") >= 22 && size("#credits-h") === size("#notes-h"), size(".credits dd") + " " + size("#credits-h"));
     const links = [...d.querySelectorAll(".credits a")].map((a) => plain(a) + " " + a.getAttribute("href")).join(" | ");
-    check("credits, names and addresses", links === "Walter Sujansky, MD, PhD https://med.stanford.edu/profiles/walter-sujansky | Milan Gorislavets https://gorislavets.com/ | Kamilya Mukh https://www.linkedin.com/in/kamilya-mukh-124429330/", links);
+    check("credits, names and addresses", links === "Walter Sujansky, MD, PhD https://med.stanford.edu/profiles/walter-sujansky | Milan Gorislavets https://gorislavets.com/ | Kamilya Mukh https://kmukh.me/", links);
     check("the links in the credits are ordinary links that count", [...d.querySelectorAll(".credits a")].every((a) => !/nofollow|ugc|sponsored/.test(a.rel)), "");
 
     // accessibility fixes of 7 Dec (version 4)
