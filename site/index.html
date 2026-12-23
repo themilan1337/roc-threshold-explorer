@@ -126,18 +126,51 @@
 </main>
 
 <div class="wrap">
+<!-- Five topics that open under their names. A closed one is still found by the search of the browser, which then opens it. -->
 <section class="notes" aria-labelledby="notes-h">
-  <h2 id="notes-h">Reading the graphs and numbers</h2>
-  <p><strong>ROC and Precision-Recall Curves:</strong> The contours (shapes) of these curves are determined by the discriminatory power of the test (and, for the precision-recall curve, also by the prevalence). The areas under these curves (AUROC and AUPRC) increase as the discriminatory power of the test increases (i.e., as the test better &ldquo;separates&rdquo; the distributions of the disease and non-disease populations).</p>
-  <p><strong>Threshold:</strong> For given ROC and Precision-Recall curves, the value of the threshold determines the sensitivity, specificity, PPV, and NPV of the test (i.e., where <em>along</em> the curves the test is operating). Viewed another way, the trade-offs between sensitivity and specificity and between sensitivity and PPV across all values of the threshold <em>define</em> the contours of the ROC and Precision-Recall curves, respectively.</p>
-  <p><strong>Prevalence:</strong> Sensitivity and specificity at any threshold value are determined by the test alone, and are not affected by changing prevalence. However, PPV and NPV are influenced by sensitivity, specificity, <em>and</em> prevalence: <span class="formula">PPV = sens &times; prev / (sens &times; prev + (1 &minus; spec) &times; (1 &minus; prev)) [Bayes&rsquo; rule].</span> Hence, when prevalence is lower, the precision-recall curve deteriorates (drops), while the ROC curve remains unchanged.</p>
-  <p><strong>No-skill line:</strong> For tests with no discriminatory power (&ldquo;useless predictors&rdquo;), PPV&nbsp;=&nbsp;prevalence at every threshold value because the result of the test provides no additional information to distinguish disease and non-disease patients. Hence, the precision-recall curve is a flat line at the value of the prevalence (prior probability).</p>
-  <p><strong>Technical Points:</strong> For &ldquo;exact&rdquo; curves, the actual integral for the AUPRC is computed (Boyd, Eng and Page, 2013). For random samples, the average precision (AP) is computed, i.e., the sum of the precision at each threshold times the rise in recall at that point. This computation, however, can overstate the actual AUPRC.</p>
+  <header>
+    <h2 id="notes-h">Reading the graphs and numbers</h2>
+    <button type="button" id="allTopics">Open all</button>
+  </header>
+  <div>
+    <div class="topic">
+      <h3><button type="button" class="topic-name" aria-expanded="false" aria-controls="topic-1"><span class="icon-[hugeicons--arrow-down-01] size-5" aria-hidden="true"></span><strong>ROC and Precision-Recall Curves:</strong></button></h3>
+      <div class="fold" id="topic-1" hidden="until-found"><div class="inner">
+        <p>The contours (shapes) of these curves are determined by the discriminatory power of the test (and, for the precision-recall curve, also by the prevalence). The areas under these curves (AUROC and AUPRC) increase as the discriminatory power of the test increases (i.e., as the test better &ldquo;separates&rdquo; the distributions of the disease and non-disease populations).</p>
+      </div></div>
+    </div>
+    <div class="topic">
+      <h3><button type="button" class="topic-name" aria-expanded="false" aria-controls="topic-2"><span class="icon-[hugeicons--arrow-down-01] size-5" aria-hidden="true"></span><strong>Threshold:</strong></button></h3>
+      <div class="fold" id="topic-2" hidden="until-found"><div class="inner">
+        <p>For given ROC and Precision-Recall curves, the value of the threshold determines the sensitivity, specificity, PPV, and NPV of the test (i.e., where <em>along</em> the curves the test is operating). Viewed another way, the trade-offs between sensitivity and specificity and between sensitivity and PPV across all values of the threshold <em>define</em> the contours of the ROC and Precision-Recall curves, respectively.</p>
+      </div></div>
+    </div>
+    <div class="topic">
+      <h3><button type="button" class="topic-name" aria-expanded="false" aria-controls="topic-3"><span class="icon-[hugeicons--arrow-down-01] size-5" aria-hidden="true"></span><strong>Prevalence:</strong></button></h3>
+      <div class="fold" id="topic-3" hidden="until-found"><div class="inner">
+        <p>Sensitivity and specificity at any threshold value are determined by the test alone, and are not affected by changing prevalence. However, PPV and NPV are influenced by sensitivity, specificity, <em>and</em> prevalence: <span class="formula">PPV = sens &times; prev / (sens &times; prev + (1 &minus; spec) &times; (1 &minus; prev)) [Bayes&rsquo; rule].</span> Hence, when prevalence is lower, the precision-recall curve deteriorates (drops), while the ROC curve remains unchanged.</p>
+      </div></div>
+    </div>
+    <div class="topic">
+      <h3><button type="button" class="topic-name" aria-expanded="false" aria-controls="topic-4"><span class="icon-[hugeicons--arrow-down-01] size-5" aria-hidden="true"></span><strong>No-skill line:</strong></button></h3>
+      <div class="fold" id="topic-4" hidden="until-found"><div class="inner">
+        <p>For tests with no discriminatory power (&ldquo;useless predictors&rdquo;), PPV&nbsp;=&nbsp;prevalence at every threshold value because the result of the test provides no additional information to distinguish disease and non-disease patients. Hence, the precision-recall curve is a flat line at the value of the prevalence (prior probability).</p>
+      </div></div>
+    </div>
+    <div class="topic">
+      <h3><button type="button" class="topic-name" aria-expanded="false" aria-controls="topic-5"><span class="icon-[hugeicons--arrow-down-01] size-5" aria-hidden="true"></span><strong>Technical Points:</strong></button></h3>
+      <div class="fold" id="topic-5" hidden="until-found"><div class="inner">
+        <p>For &ldquo;exact&rdquo; curves, the actual integral for the AUPRC is computed (Boyd, Eng and Page, 2013). For random samples, the average precision (AP) is computed, i.e., the sum of the precision at each threshold times the rise in recall at that point. This computation, however, can overstate the actual AUPRC.</p>
+      </div></div>
+    </div>
+  </div>
 </section>
 <section class="notes credits" aria-labelledby="credits-h">
   <h2 id="credits-h">Credits:</h2>
-  <p>Concept by <a href="https://med.stanford.edu/profiles/walter-sujansky">Walter Sujansky, MD, PhD</a><br>
-  Design and Implementation by <a href="https://www.linkedin.com/in/gorislavets/">Milan Gorislavets</a> and <a href="https://www.linkedin.com/in/kamilya-mukh-124429330/">Kamilya Mukh</a></p>
+  <dl>
+    <div><dt>Concept by</dt> <dd><a href="https://med.stanford.edu/profiles/walter-sujansky">Walter Sujansky, MD, PhD</a></dd></div>
+    <div><dt>Design and Implementation by</dt> <dd><a href="https://gorislavets.com/">Milan Gorislavets</a> and <a href="https://www.linkedin.com/in/kamilya-mukh-124429330/">Kamilya Mukh</a></dd></div>
+  </dl>
 </section>
 </div>
 

@@ -41,7 +41,7 @@ f.onload = async () => {
       "Change the disease and non-disease means to modify the predictor\u2019s discriminatory power. Change the prevalence to modify the prior probability of the disease. Change the threshold to modify the cut-off for predicting the presence or absence of the disease.",
     ]);
     same("explanation heading, exact words", "#notes-h", ["Reading the graphs and numbers"]);
-    same("explanation, exact words", ".notes:not(.credits) p", [
+    same("explanation, exact words", ".topic", [
       "ROC and Precision-Recall Curves: The contours (shapes) of these curves are determined by the discriminatory power of the test (and, for the precision-recall curve, also by the prevalence). The areas under these curves (AUROC and AUPRC) increase as the discriminatory power of the test increases (i.e., as the test better \u201cseparates\u201d the distributions of the disease and non-disease populations).",
       "Threshold: For given ROC and Precision-Recall curves, the value of the threshold determines the sensitivity, specificity, PPV, and NPV of the test (i.e., where along the curves the test is operating). Viewed another way, the trade-offs between sensitivity and specificity and between sensitivity and PPV across all values of the threshold define the contours of the ROC and Precision-Recall curves, respectively.",
       "Prevalence: Sensitivity and specificity at any threshold value are determined by the test alone, and are not affected by changing prevalence. However, PPV and NPV are influenced by sensitivity, specificity, and prevalence: PPV = sens \u00d7 prev / (sens \u00d7 prev + (1 \u2212 spec) \u00d7 (1 \u2212 prev)) [Bayes\u2019 rule]. Hence, when prevalence is lower, the precision-recall curve deteriorates (drops), while the ROC curve remains unchanged.",
@@ -49,10 +49,15 @@ f.onload = async () => {
       "Technical Points: For \u201cexact\u201d curves, the actual integral for the AUPRC is computed (Boyd, Eng and Page, 2013). For random samples, the average precision (AP) is computed, i.e., the sum of the precision at each threshold times the rise in recall at that point. This computation, however, can overstate the actual AUPRC.",
     ]);
     same("words in italics", ".notes em", ["along", "define", "and"]);
+    // how they open and close is checked with a real pointer and keyboard in tests/a11y/axe_run.mjs
+    check("every paragraph is closed at first, takes no room, and belongs to the button with its name", [...d.querySelectorAll(".topic")].length === 5 && [...d.querySelectorAll(".topic")].every((t) => { const b = t.querySelector("h3 > button"), f = t.querySelector(".fold"); return b.getAttribute("aria-expanded") === "false" && b.getAttribute("aria-controls") === f.id && f.getAttribute("hidden") === "until-found" && f.getBoundingClientRect().height === 0; }) && text("#allTopics") === "Open all", text(".notes"));
     same("credits heading", "#credits-h", ["Credits:"]);
-    same("credits, exact words", ".credits p", ["Concept by Walter Sujansky, MD, PhD Design and Implementation by Milan Gorislavets and Kamilya Mukh"]);
+    same("credits, exact words", ".credits dl > div", ["Concept by Walter Sujansky, MD, PhD", "Design and Implementation by Milan Gorislavets and Kamilya Mukh"]);
+    const size = (sel) => parseFloat(w.getComputedStyle(d.querySelector(sel)).fontSize);
+    check("the names in the credits are set larger than the text of the page", size(".credits dd") >= 22 && size("#credits-h") === size("#notes-h"), size(".credits dd") + " " + size("#credits-h"));
     const links = [...d.querySelectorAll(".credits a")].map((a) => plain(a) + " " + a.getAttribute("href")).join(" | ");
-    check("credits, names and addresses", links === "Walter Sujansky, MD, PhD https://med.stanford.edu/profiles/walter-sujansky | Milan Gorislavets https://www.linkedin.com/in/gorislavets/ | Kamilya Mukh https://www.linkedin.com/in/kamilya-mukh-124429330/", links);
+    check("credits, names and addresses", links === "Walter Sujansky, MD, PhD https://med.stanford.edu/profiles/walter-sujansky | Milan Gorislavets https://gorislavets.com/ | Kamilya Mukh https://www.linkedin.com/in/kamilya-mukh-124429330/", links);
+    check("the links in the credits are ordinary links that count", [...d.querySelectorAll(".credits a")].every((a) => !/nofollow|ugc|sponsored/.test(a.rel)), "");
 
     // accessibility fixes of 7 Dec (version 4)
     check("confusion-matrix top-left header has text", d.querySelector("#counts thead th").textContent.trim() === "Test result", d.querySelector("#counts thead th").textContent);

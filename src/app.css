@@ -45,7 +45,7 @@
   --paper: #ffffff; --sheet: #ffffff; --tray: #f4f4f4; --band: #f7f7f7; --field: #ffffff;
   --btn: #ebebeb; --btn-hover: #e1e1e1;
   --ink: #171717; --ink-2: #525252; --ink-3: #6b6b6b; --track: #8a8a8a;
-  --plum: #934a8b; --moss: #5f7d32; --grid: #ededed; --axis: #6b6b6b;
+  --plum: #934a8b; --moss: #5f7d32; --grid: #ededed; --axis: #6b6b6b; --rule: #dedede;
   --warn-bg: #f9f5ea; --warn-icon: #8a6400; --mark: #f6ecc3;
   --dis-soft: rgb(147 74 139 / .26); --dis-strong: rgb(147 74 139 / .66);
   --non-soft: rgb(95 125 50 / .28); --non-strong: rgb(95 125 50 / .66);
@@ -62,7 +62,7 @@
     --paper: #09090b; --sheet: #18181b; --tray: #111113; --band: #1f1f23; --field: #1f1f23;
     --btn: #26262b; --btn-hover: #303036;
     --ink: #f4f4f5; --ink-2: #a1a1aa; --ink-3: #8f8f99; --track: #6b6b75;
-    --plum: #b26fa9; --moss: #86a054; --grid: #27272a; --axis: #8f8f99;
+    --plum: #b26fa9; --moss: #86a054; --grid: #27272a; --axis: #8f8f99; --rule: #303036;
     --warn-bg: #24211a; --warn-icon: #d9ad4f; --mark: rgb(234 196 74 / .16);
     --dis-soft: rgb(178 111 169 / .26); --dis-strong: rgb(178 111 169 / .66);
     --non-soft: rgb(134 160 84 / .28); --non-strong: rgb(134 160 84 / .66);
@@ -77,7 +77,7 @@
   --paper: #09090b; --sheet: #18181b; --tray: #111113; --band: #1f1f23; --field: #1f1f23;
   --btn: #26262b; --btn-hover: #303036;
   --ink: #f4f4f5; --ink-2: #a1a1aa; --ink-3: #8f8f99; --track: #6b6b75;
-  --plum: #b26fa9; --moss: #86a054; --grid: #27272a; --axis: #8f8f99;
+  --plum: #b26fa9; --moss: #86a054; --grid: #27272a; --axis: #8f8f99; --rule: #303036;
   --warn-bg: #24211a; --warn-icon: #d9ad4f; --mark: rgb(234 196 74 / .16);
   --dis-soft: rgb(178 111 169 / .26); --dis-strong: rgb(178 111 169 / .66);
   --non-soft: rgb(134 160 84 / .28); --non-strong: rgb(134 160 84 / .66);
@@ -276,16 +276,41 @@
 
   .sr { @apply absolute m-[-1px] size-px overflow-hidden whitespace-nowrap border-0 p-0; clip-path: inset(50%); }
 
-  /* ---------- notes and footer, on the paper ---------- */
-  .notes { max-width: 68ch; padding: 40px 0 16px; }
-  .notes h2 { @apply m-0 mb-4 text-[24px] leading-tight; }
-  .notes p { margin: 0 0 14px; font-size: 17px; line-height: 1.7; hyphens: none; }
-  .notes p:last-child { margin-bottom: 0; }
+  /* ---------- below the sheet, on the paper: the explanation and the credits, in the two columns of the sheet ---------- */
+  .notes { padding: 40px 0 16px; }
+  .notes h2 { @apply m-0 text-[24px] leading-tight text-balance; }
+  .notes > header { margin-bottom: 16px; }
+  #allTopics {
+    min-height: 28px; margin-top: 6px; padding: 0; border: 0; background: none; cursor: pointer;
+    font-size: 15px; font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px;
+  }
+  #allTopics:hover, .credits a:hover { text-decoration-thickness: 2px; }
+  .topic { border-top: 1px solid var(--rule); }
+  .topic:last-child { border-bottom: 1px solid var(--rule); }
+  .topic h3 { margin: 0; font-size: 17px; line-height: 1.35; }
+  .topic-name {
+    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 0;
+    border: 0; background: none; text-align: left; cursor: pointer;
+  }
+  .topic-name span { flex: none; color: var(--ink-2); transition: transform 420ms cubic-bezier(.2, .8, .2, 1); }
+  .topic-name:hover span { color: var(--ink); }
+  .open .topic-name span { transform: rotate(180deg); }
+  .fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 420ms cubic-bezier(.2, .8, .2, 1); }
+  .open > .fold { grid-template-rows: 1fr; }
+  .inner { min-height: 0; overflow: clip; padding-left: 32px; opacity: 0; transition: opacity 200ms; }
+  .open .inner { opacity: 1; transition: opacity 340ms 90ms; }
+  .notes p { max-width: 68ch; margin: 0; padding-bottom: 20px; font-size: 17px; line-height: 1.65; hyphens: none; text-wrap: pretty; }
   .notes .formula { display: block; margin-block: 8px; }
-  .credits { padding-top: 16px; }
-  .credits h2 { @apply mb-1 text-[17px]; }
-  .credits a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-  .credits a:hover { text-decoration-thickness: 2px; }
+  .credits dl { display: flex; flex-wrap: wrap; gap: 24px 56px; margin: 12px 0 0; }
+  .credits dt { font-size: 16px; color: var(--ink-2); }
+  .credits dd { margin: 2px 0 0; font-family: var(--font-display); font-size: 24px; font-weight: 700; line-height: 1.35; letter-spacing: -0.02em; text-wrap: balance; }
+  .credits a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+  @media (min-width: 900px) {
+    .notes { display: grid; grid-template-columns: 320px minmax(0, 1fr); column-gap: 24px; }
+    .notes > header { margin: 0; }
+    .credits dl { margin: 0; }
+  }
+  @media (min-width: 1280px) { .notes { grid-template-columns: 328px minmax(0, 1fr); column-gap: 28px; } }
   .foot { margin-top: 32px; background: var(--band); }
   .foot .wrap { padding-top: 24px; padding-bottom: 32px; }
   .foot p { margin: 0 0 8px; max-width: 90ch; font-size: 13px; line-height: 1.6; color: var(--ink-2); }
@@ -363,6 +388,12 @@
 }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition-duration: .01ms !important; animation-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+/* on paper, and where scripts are off, the explanation stands open */
+@media print, (scripting: none) {
+  #allTopics, .topic-name span { display: none; }
+  .fold { display: block; content-visibility: visible; }
+  .inner { opacity: 1; padding-left: 0; transition: none; }  /* paper does not wait for a movement */
 }
 @media print {
   :root { color-scheme: light; }

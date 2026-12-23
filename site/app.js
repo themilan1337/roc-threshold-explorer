@@ -705,6 +705,32 @@
   dark.addEventListener("change", syncTheme);
   syncTheme();
 
+  // The explanation: five topics that open under their names. A closed one is hidden "until found": out of the way for the
+  // eye, the keyboard and a screen reader, but not for the search of the browser, which opens it.
+  var topics = Array.prototype.slice.call(document.querySelectorAll(".topic")), allTopics = document.getElementById("allTopics"), wave = [];
+  function openTopic(topic, open) {
+    var fold = topic.querySelector(".fold");
+    topic.querySelector(".topic-name").setAttribute("aria-expanded", String(open));
+    fold.removeAttribute("hidden");
+    fold.getBoundingClientRect();  // the browser has to see it closed once, or there is nothing to move from
+    topic.classList.toggle("open", open);
+    if (!open && !fold.offsetHeight) fold.setAttribute("hidden", "until-found");  // it was closed already: no movement will end
+    allTopics.textContent = document.querySelector(".topic:not(.open)") ? "Open all" : "Close all";
+  }
+  topics.forEach(function (topic) {
+    var fold = topic.querySelector(".fold");
+    topic.querySelector(".topic-name").addEventListener("click", function () { openTopic(topic, !topic.classList.contains("open")); });
+    fold.addEventListener("beforematch", function () { openTopic(topic, true); });
+    fold.addEventListener("transitionend", function (ev) {
+      if (ev.target === fold && !topic.classList.contains("open")) fold.setAttribute("hidden", "until-found");
+    });
+  });
+  allTopics.addEventListener("click", function () {
+    var open = !!document.querySelector(".topic:not(.open)");
+    wave.forEach(clearTimeout);
+    wave = topics.map(function (topic, i) { return setTimeout(function () { openTopic(topic, open); }, i * 55); });  // one after the other
+  });
+
   buildControls();
   readHash();
   window.addEventListener("resize", function () { if (layoutDist()) render(); });

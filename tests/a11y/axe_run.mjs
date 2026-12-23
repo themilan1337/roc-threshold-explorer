@@ -68,6 +68,8 @@ for (const p of paths) {
       document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI));
     });
     await page.goto(base + p, { waitUntil: 'networkidle0' });
+    // the light run sees the explanation closed, as the page opens; the dark run sees all of it open
+    if (scheme === 'dark' && await page.$('#allTopics')) { await page.click('#allTopics'); await new Promise((r) => setTimeout(r, 1000)); }
     // the page's drawing code runs under its own policy; axe is injected through the debugger, which the policy does not cover
     await page.evaluate(axeSrc);
     const r = await page.evaluate(async (tags) => await axe.run(document, { runOnly: { type: 'tag', values: tags } }), TAGS);
@@ -93,7 +95,7 @@ for (const p of paths) {
           tabs.push(d);
         }
         s.tabStops = tabs;
-        if ((p === '/' && tabs.length !== 27) || tabs.some((t) => !t.name.trim() || !t.outline)) failed = true;
+        if ((p === '/' && tabs.length !== 33) || tabs.some((t) => !t.name.trim() || !t.outline)) failed = true;
       }
     }
     rec[scheme] = s;
@@ -143,6 +145,36 @@ if (paths.includes('/')) {
   expect('dist: the swipe after a drag scrolls', s, area(s) && still(s));
   s = await stroke('dist', 0.3, 0.5, 0, 0);
   expect('dist: tap sets the threshold', s, Math.abs(s.to - ((0.3 * 420 - 14) / 392) * 20) < 0.1);
+  await page.close();
+}
+// The explanation: each paragraph opens under its name, by pointer and by keyboard, one by one or all together. A closed one
+// is found by the search of the browser. On paper, and where scripts are off, all of them stand open.
+if (paths.includes('/')) {
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1366, height: 900 });
+  await page.goto(base + '/', { waitUntil: 'networkidle0' });
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  // one letter for each topic: o = open, c = closed and hidden until found, ? = anything between; then the word on the button
+  const look = () => page.evaluate(() => [...document.querySelectorAll('.topic')].map((t) => {
+    const told = t.querySelector('button').getAttribute('aria-expanded') === 'true', f = t.querySelector('.fold'), h = f.getBoundingClientRect().height;
+    return told && !f.hidden && h > 60 ? 'o' : !told && f.getAttribute('hidden') === 'until-found' && h === 0 ? 'c' : '?';
+  }).join('') + ' ' + document.getElementById('allTopics').textContent);
+  out.topics = [];
+  const expect = async (name, want) => { await pause(900); const got = await look(), ok = got === want; out.topics.push({ name, ok, got }); if (!ok) failed = true; };
+  await expect('all closed at first', 'ccccc Open all');
+  await page.click('.topic:nth-child(2) button'); await expect('a click on a name opens its paragraph', 'coccc Open all');
+  await page.click('#allTopics'); await expect('Open all opens the rest', 'ooooo Close all');
+  await page.click('.topic:nth-child(5) button'); await expect('one closes by itself', 'ooooc Open all');
+  await page.click('#allTopics'); await expect('Open all opens the last one', 'ooooo Close all');
+  await page.click('#allTopics'); await expect('Close all closes them', 'ccccc Open all');
+  await page.focus('.topic:nth-child(3) button'); await page.keyboard.press('Enter'); await expect('the Enter key opens', 'ccocc Open all');
+  await page.keyboard.press('Space'); await expect('the space bar closes', 'ccccc Open all');
+  await page.evaluate(() => document.querySelectorAll('.fold')[3].dispatchEvent(new Event('beforematch'))); await expect('the search of the browser opens what it finds', 'cccoc Open all');
+  const standing = () => page.evaluate(() => [...document.querySelectorAll('.inner')].filter((e) => e.checkVisibility({ contentVisibilityAuto: true, opacityProperty: true }) && e.getBoundingClientRect().height > 60).length);
+  const open = async (name) => { const n = await standing(), ok = n === 5; out.topics.push({ name, ok, got: n + ' of 5' }); if (!ok) failed = true; };
+  await page.emulateMediaType('print'); await open('on paper all five stand open');
+  await page.emulateMediaType('screen'); await page.setJavaScriptEnabled(false); await page.reload({ waitUntil: 'networkidle0' });
+  const bare = await page.$$eval('.inner', (all) => all.length).catch(() => 0); out.topics.push({ name: 'the page without scripts holds the five paragraphs', ok: bare === 5, got: String(bare) }); if (bare !== 5) failed = true;
   await page.close();
 }
 await browser.close();

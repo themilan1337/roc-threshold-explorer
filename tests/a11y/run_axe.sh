@@ -25,6 +25,8 @@ for p, rec in d["pages"].items():
             extra = " chart text min ratio %s (%d texts), %d tab stops, %d console errors, %d policy violations" % (
                 s["chartText"]["minRatio"], s["chartText"]["checked"], len(s.get("tabStops", [])), len(s["consoleErrors"]), len(s["cspViolations"]))
         print("%-40s %-5s violations %d, passes %d%s" % (p, scheme, len(s["violations"]), s["passes"], extra))
+for t in d.get("topics", []):
+    print("%s explanation, %s (%s)" % ("PASS" if t["ok"] else "FAIL", t["name"], t["got"]))
 for t in d.get("touch", []):
     print("%s touch, %s (scrolled %d px, threshold %.2f to %.2f)" % ("PASS" if t["ok"] else "FAIL", t["name"], t["scrolled"], t["from"], t["to"]))
 '

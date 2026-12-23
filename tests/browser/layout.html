@@ -29,6 +29,8 @@ const load = (src, w, h) => new Promise((res) => {
       const all = Math.round(r("roc").bottom - r("metricList").top);
       if (cardsToo) check(w + "x" + h + ": the number cards fit on that screen too (" + all + " px)", all <= h, all + " > " + h);
       check(w + "x" + h + ": no sideways scrolling", !sideways, d.documentElement.scrollWidth + " > " + w);
+      d.getElementById("allTopics").click(); await wait(900);
+      check(w + "x" + h + ": no sideways scrolling with the explanation open", d.documentElement.scrollWidth <= w, d.documentElement.scrollWidth + " > " + w);
       const fs = [...d.querySelectorAll("#dist text")].map((t) => t.getBoundingClientRect().height);
       check(w + "x" + h + ": scores chart text at least 10 px tall", Math.min(...fs) >= 10, String(Math.min(...fs)));
     }
