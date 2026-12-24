@@ -106,10 +106,10 @@ git -C roc-threshold-explorer pull --ff-only
 rsync -a --delete --exclude=_headers roc-threshold-explorer/site/ /var/www/html/tools/roc/
 ```
 
-*Approve each version first.* Every release has a tag; put the approved one in place of `v6.1.0`:
+*Approve each version first.* Every release has a tag; put the approved one in place of `v6.1.1`:
 
 ```sh
-git -C roc-threshold-explorer fetch --tags && git -C roc-threshold-explorer checkout v6.1.0
+git -C roc-threshold-explorer fetch --tags && git -C roc-threshold-explorer checkout v6.1.1
 rsync -a --delete --exclude=_headers roc-threshold-explorer/site/ /var/www/html/tools/roc/
 ```
 

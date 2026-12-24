@@ -263,8 +263,10 @@
     border-collapse: separate; border-spacing: 4px; width: calc(100% + 8px); max-width: 588px; margin: 0 -4px;
   }
   #counts th, #counts td { padding: 8px 12px; text-align: right; vertical-align: baseline; }
-  #counts thead th { padding: 4px 13.5px 4px 0; font-size: 14px; font-weight: 600; color: var(--ink-2); }
-  #counts th[scope="row"] { padding-left: 0; text-align: left; white-space: nowrap; font-size: 15px; font-weight: 650; }
+  /* the labels of the columns and of the rows look the same */
+  #counts th { font-size: 15px; font-weight: 650; }
+  #counts thead th { padding: 4px 13.5px 4px 0; }
+  #counts th[scope="row"] { padding-left: 0; text-align: left; white-space: nowrap; }
   /* tabular figures on the cells only: on the header they widen the hyphen in "Non-Disease" */
   #counts td { border: 1.5px solid transparent; border-radius: 8px; font-weight: 600; font-variant-numeric: tabular-nums lining-nums; }
   #counts td.cell { width: 32%; background: var(--fill); border-color: var(--line); print-color-adjust: exact; }
@@ -337,8 +339,9 @@
 @media (max-width: 639px) {
   .metrics dl { grid-template-columns: 1fr 1fr; }
   #counts th, #counts td { padding: 6px; }
-  #counts thead th { padding-right: 7.5px; font-size: 13px; }
-  #counts th[scope="row"] { width: 1%; padding-left: 0; white-space: normal; font-size: 14px; }
+  #counts th { font-size: 14px; }
+  #counts thead th { padding-right: 7.5px; }
+  #counts th[scope="row"] { width: 1%; padding-left: 0; white-space: normal; }
   #counts td.cell { width: 36%; }
   #counts .n { font-size: 20px; }
   #counts.long td { font-size: 13px; }

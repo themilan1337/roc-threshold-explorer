@@ -1,6 +1,6 @@
 {
   "name": "roc-threshold-explorer",
-  "version": "6.1.0",
+  "version": "6.1.1",
   "private": true,
   "description": "A static page for exploring test thresholds, ROC and precision-recall curves.",
   "license": "MIT",

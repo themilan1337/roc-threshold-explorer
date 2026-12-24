@@ -4,6 +4,13 @@ The version counts what a course handout or a saved link can rely on. **Major:**
 that a handout may name has changed. **Minor:** something was added. **Patch:** a fix that changes no name and no
 setting. Links saved from any earlier version keep working in every version.
 
+## [6.1.1] - 2026-12-24
+
+### Fixed
+
+- In the confusion matrix, "Disease", "Non-Disease" and "Total" above the columns now have the size, weight and color of
+  "Test Positive" and "Test Negative" beside the rows.
+
 ## [6.1.0] - 2026-12-23
 
 ### Added

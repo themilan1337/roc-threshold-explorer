@@ -29,6 +29,8 @@ const load = (src, w, h) => new Promise((res) => {
       const all = Math.round(r("roc").bottom - r("metricList").top);
       if (cardsToo) check(w + "x" + h + ": the number cards fit on that screen too (" + all + " px)", all <= h, all + " > " + h);
       check(w + "x" + h + ": no sideways scrolling", !sideways, d.documentElement.scrollWidth + " > " + w);
+      const looks = [...d.querySelectorAll("#counts th")].filter((t) => !t.querySelector(".sr")).map((t) => { const c = f.contentWindow.getComputedStyle(t); return [c.fontSize, c.fontWeight, c.color].join(" "); });
+      check(w + "x" + h + ": the column and row labels of the confusion matrix look the same", looks.length === 6 && new Set(looks).size === 1, looks.join(" | "));
       d.getElementById("allTopics").click(); await wait(900);
       check(w + "x" + h + ": no sideways scrolling with the explanation open", d.documentElement.scrollWidth <= w, d.documentElement.scrollWidth + " > " + w);
       const fs = [...d.querySelectorAll("#dist text")].map((t) => t.getBoundingClientRect().height);
